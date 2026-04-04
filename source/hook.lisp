@@ -1,36 +1,39 @@
-;;;; hook.lisp - Hook system for mnyxt
-
+;;;; hook.lisp - Hook system for mnyxt (self-contained implementation)
 ;;;; SPDX-FileCopyrightText: Atlas Engineer LLC
 ;;;; SPDX-License-Identifier: BSD-3-Clause
 
 (in-package #:mnyxt)
 
-;; Use the hooks library
-(eval-when (:compile-toplevel :load-toplevel :execute)
-  (ql:quickload '(:hooks) :silent t))
-
-(import-from #:hooks)
-
 ;;; ============================================================================
-;;; Hook type definition
+;;; Self-contained hook implementation
+;;; This provides the same API as the 'hooks' library but is self-contained
 ;;; ============================================================================
 
-(export-always 'define-hook-type)
-(defmacro define-hook-type (name lambda-list &optional docstring)
-  "Define a new hook type with NAME and LAMBDA-LIST.
-The LAMBDA-LIST specifies the arguments that hook handlers will receive.
-
-Example:
-  (define-hook-type browser (function (browser))
-    \"Hook acting on browser instances.\")"
-  `(hooks:define-hook-type ,name ,lambda-list ,docstring))
-
-;;; ============================================================================
-;;; Handler class
-;;; ============================================================================
-
-(define-class handler (hooks:handler)
+;;; Hook class
+(define-class hook ()
   ((name
+    nil
+    :type (or symbol null)
+    :documentation "Name of the hook.")
+   (handlers
+    nil
+    :type list
+    :documentation "List of handlers in this hook.")
+   (documentation
+    nil
+    :type (or string null)
+    :documentation "Documentation string for the hook."))
+  (:export-class-name-p t)
+  (:export-accessor-names-p t)
+  (:documentation "A hook that can have multiple handlers attached."))
+
+;;; Handler class
+(define-class handler ()
+  ((fn
+    nil
+    :type (or function null)
+    :documentation "The handler function.")
+   (name
     nil
     :type (or symbol null)
     :documentation "Name of the handler for identification.")
@@ -42,56 +45,82 @@ Example:
   (:export-accessor-names-p t)
   (:documentation "A hook handler with name and enabled state."))
 
-(defmethod hooks:call-handler ((handler handler) &rest args)
-  "Call the handler's function with ARGS if enabled."
-  (when (slot-value handler 'enabled-p)
-    (apply (hooks:fn handler) args)))
+;;; Hook type definition macro
+(export-always 'define-hook-type)
+(defmacro define-hook-type (name lambda-list &optional docstring)
+  "Define a new hook type with NAME and LAMBDA-LIST.
+The LAMBDA-LIST specifies the arguments that hook handlers will receive.
 
-;;; ============================================================================
-;;; Handler management
-;;; ============================================================================
+Example:
+  (define-hook-type browser (function (browser))
+    \"Hook acting on browser instances.\")"
+  `(progn
+     (defun ,(intern (format nil "~a-DOCUMENTATION" name)) ()
+       ,docstring)
+     ',name))
 
+;;; Handler creation
 (export-always 'make-handler)
 (defun make-handler (fn &key (name nil))
   "Create a new handler with function FN and optional NAME."
   (make-instance 'handler :fn fn :name name))
 
+;;; Add handler to hook
 (export-always 'add-hook)
 (defun add-hook (hook handler &optional (at-end t))
   "Add HANDLER to HOOK.
 If AT-END is T, add to the end; otherwise add to the beginning."
-  (hooks:add-hook hook handler at-end))
+  (if at-end
+      (setf (slot-value hook 'handlers)
+            (append (slot-value hook 'handlers) (list handler)))
+      (push handler (slot-value hook 'handlers)))
+  hook)
 
+;;; Remove handler from hook
 (export-always 'remove-hook)
 (defun remove-hook (hook handler)
   "Remove HANDLER from HOOK."
-  (hooks:remove-hook hook handler))
+  (setf (slot-value hook 'handlers)
+        (remove handler (slot-value hook 'handlers)))
+  hook)
 
+;;; Run hook
 (export-always 'run-hook)
 (defun run-hook (hook &rest args)
   "Run HOOK with ARGS.
 Returns the results from all handlers."
-  (apply #'hooks:run-hook hook args))
+  (let ((results nil))
+    (dolist (handler (slot-value hook 'handlers))
+      (when (and (slot-value handler 'enabled-p)
+                 (slot-value handler 'fn))
+        (push (apply (slot-value handler 'fn) args) results)))
+    (nreverse results)))
 
-(export-always 'run-hook-with-args)
-(defun run-hook-with-args (hook &rest args)
-  "Run HOOK with ARGS, ignoring return values."
-  (apply #'hooks:run-hook hook args))
-
-(export-always 'run-hook-with-args-until-failure)
-(defun run-hook-with-args-until-failure (hook &rest args)
+;;; Run hook until failure
+(export-always 'run-hook-until-failure)
+(defun run-hook-until-failure (hook &rest args)
   "Run HOOK with ARGS until a handler returns NIL."
-  (apply #'hooks:run-hook-until-failure hook args))
+  (dolist (handler (slot-value hook 'handlers))
+    (when (and (slot-value handler 'enabled-p)
+               (slot-value handler 'fn))
+      (let ((result (apply (slot-value handler 'fn) args)))
+        (unless result
+          (return-from run-hook-until-failure nil)))))
+  t)
 
-(export-always 'run-hook-with-args-until-success)
-(defun run-hook-with-args-until-success (hook &rest args)
+;;; Run hook until success
+(export-always 'run-hook-until-success)
+(defun run-hook-until-success (hook &rest args)
   "Run HOOK with ARGS until a handler returns non-NIL."
-  (apply #'hooks:run-hook-until-success hook args))
+  (dolist (handler (slot-value hook 'handlers))
+    (when (and (slot-value handler 'enabled-p)
+               (slot-value handler 'fn))
+      (let ((result (apply (slot-value handler 'fn) args)))
+        (when result
+          (return-from run-hook-until-success result)))))
+  nil)
 
-;;; ============================================================================
-;;; Handler enable/disable
-;;; ============================================================================
-
+;;; Handler management
 (export-always 'enable-handler)
 (defun enable-handler (handler)
   "Enable HANDLER."
@@ -111,80 +140,30 @@ Returns the results from all handlers."
         (not (slot-value handler 'enabled-p)))
   handler)
 
-;;; ============================================================================
 ;;; Hook utilities
-;;; ============================================================================
-
 (export-always 'handlers)
 (defun handlers (hook)
   "Return the list of handlers in HOOK."
-  (hooks:handlers hook))
+  (slot-value hook 'handlers))
 
 (export-always 'clear-hook)
 (defun clear-hook (hook)
   "Remove all handlers from HOOK."
-  (setf (hooks:handlers hook) nil)
+  (setf (slot-value hook 'handlers) nil)
   hook)
 
 (export-always 'hook-empty-p)
 (defun hook-empty-p (hook)
   "Return T if HOOK has no handlers."
-  (null (hooks:handlers hook)))
+  (null (slot-value hook 'handlers)))
 
 (export-always 'hook-size)
 (defun hook-size (hook)
   "Return the number of handlers in HOOK."
-  (length (hooks:handlers hook)))
+  (length (slot-value hook 'handlers)))
 
-;;; ============================================================================
-;;; Predefined hook types
-;;; ============================================================================
-
-;; Browser hooks
-(define-hook-type browser (function (browser))
-  "Hook acting on browser instances.")
-
-(define-hook-type hook-browser ()
-  "Hook acting on browser instances (void return).")
-
-;; Window hooks
-(define-hook-type window (function (window))
-  "Hook acting on window instances.")
-
-(define-hook-type hook-window ()
-  "Hook acting on window instances (void return).")
-
-(define-hook-type window-buffer (function (window buffer))
-  "Hook acting on window and buffer.")
-
-(define-hook-type hook-window-buffer ()
-  "Hook acting on window and buffer (void return).")
-
-;; Buffer hooks
-(define-hook-type buffer (function (buffer))
-  "Hook acting on buffer instances.")
-
-(define-hook-type hook-buffer ()
-  "Hook acting on buffer instances (void return).")
-
-;; Mode hooks
-(define-hook-type mode (function (mode))
-  "Hook acting on mode instances.")
-
-(define-hook-type hook-mode ()
-  "Hook acting on mode instances (void return).")
-
-;; Prompt buffer hooks
-(define-hook-type prompt-buffer (function (prompt-buffer))
-  "Hook acting on prompt buffer instances.")
-
-(define-hook-type hook-prompt-buffer ()
-  "Hook acting on prompt buffer instances (void return).")
-
-;; Resource hooks
-(define-hook-type resource (function (request-data) (or request-data null))
-  "Hook acting on resource requests.
-Returns modified request-data or NIL to block.")
-
-(define-hook-type hook-resource ()
-  "Hook acting on resource requests (void return).")
+;;; Hook creation helper
+(export-always 'make-hook)
+(defun make-hook (&key name documentation)
+  "Create a new hook instance."
+  (make-instance 'hook :name name :documentation documentation))

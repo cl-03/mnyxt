@@ -1,26 +1,15 @@
 ;;;; package.lisp - Main package definition for mnyxt
-
 ;;;; SPDX-FileCopyrightText: Atlas Engineer LLC
 ;;;; SPDX-License-Identifier: BSD-3-Clause
-;;;;
-;;;; Modified for mnyxt project
 
-(uiop:define-package #:mnyxt
+(in-package #:cl)
+
+(defpackage #:mnyxt
   (:documentation "Main package for mnyxt browser.
 Mnyxt is a minimal Nyxt-like browser built from scratch, applying the
 architecture and design patterns learned from analyzing Nyxt's source code.")
   (:use #:common-lisp
-        #:alexandria
-        #:serapeum)
-  ;; Re-export commonly used libraries
-  (:export-from #:hooks)
-  (:export-from #:calispel)
-  (:export-from #:quri)
-  (:export-from #:str)
-  (:export-from #:log)
-  (:export-from #:local-time)
-  ;; Re-export from utilities
-  (:export-from #:mnyxt/utilities)
+        #:alexandria)
   ;; Export our own symbols
   (:export
    ;; Core classes
@@ -32,11 +21,26 @@ architecture and design patterns learned from analyzing Nyxt's source code.")
    #:command
    #:status-buffer
    #:message-buffer
+   #:prompt-buffer
+   #:history-entry
+   #:theme
+   #:data-file
+   #:dom-node
+   #:download
+   #:bookmark
+   #:input-context
+   #:keyscheme
+   #:hook
+   #:handler
 
    ;; Global state
    #:*headless-p*
    #:*run-from-repl-p*
    #:*options*
+   #:*current-theme*
+   #:*current-buffer*
+   #:*current-window*
+   #:*browser*
 
    ;; Current object accessors
    #:current-buffer
@@ -51,21 +55,38 @@ architecture and design patterns learned from analyzing Nyxt's source code.")
    #:enable-modes*
    #:disable-modes*
    #:find-submode
+   #:enabled-modes
+   #:mode-enabled-p
+   #:base-mode
 
    ;; Command system
    #:define-command
-   #:define-command-global
-   #:run-command
-   #:run-async
+   #:execute-command
+   #:register-command
+   #:find-command
+   #:list-commands
+   #:commandp
 
    ;; Hook system
    #:define-hook-type
    #:run-hook
+   #:add-hook
+   #:remove-hook
+   #:make-handler
+   #:make-hook
+   #:enable-handler
+   #:disable-handler
+   #:run-hook-until-failure
+   #:run-hook-until-success
 
    ;; Prompt buffer
    #:prompt
-   #:prompt1
-   #:with-prompt-buffer
+   #:make-prompt-buffer
+   #:show-prompt-buffer
+   #:hide-prompt-buffer
+   #:prompt-buffer-input
+   #:prompt-buffer-complete-input
+   #:prompt-buffer-abort
 
    ;; Buffer operations
    #:make-buffer
@@ -74,42 +95,151 @@ architecture and design patterns learned from analyzing Nyxt's source code.")
    #:url
    #:title
    #:load-url
+   #:reload-buffer
+   #:switch-to-buffer
+   #:history-backwards
+   #:history-forwards
 
    ;; Window operations
    #:make-window
+   #:window-make
    #:delete-window
+   #:delete-current-window
    #:window-list
+   #:toggle-fullscreen
+   #:toggle-maximize
+
+   ;; Browser operations
+   #:make-browser
+   #:quit
+   #:focus-window
+   #:focus-buffer
+   #:list-buffers
+   #:list-windows
 
    ;; User files
-   #:config-file
-   #:auto-config-file
-   #:data-dir
+   #:*config-file*
+   #:*auto-config-file*
+   #:*user-data-dir*
+   #:*user-config-dir*
+   #:*user-cache-dir*
+   #:ensure-directories
+   #:file-exists-p
+   #:read-file-content
+   #:write-file-content
 
    ;; Theme
-   #:theme
-   #:*theme*
    #:define-theme
+   #:get-color
+   #:set-color
+   #:get-font
+   #:set-font
+   #:set-current-theme
+   #:list-colors
+   #:list-fonts
+   #:generate-css
+   #:*default-theme*
+   #:*dark-theme*
 
    ;; Renderer interface
    #:ffi-buffer-load
-   #:ffi-buffer-delete
-   #:ffi-window-set-buffer
+   #:ffi-buffer-stop
+   #:ffi-buffer-reload
+   #:ffi-buffer-zoom-in
+   #:ffi-buffer-zoom-out
+   #:ffi-buffer-zoom-reset
+   #:ffi-buffer-evaluate-js
+   #:ffi-window-show
+   #:ffi-window-hide
    #:ffi-window-delete
-   #:ffi-initialize
+   #:ffi-window-fullscreen
+   #:ffi-window-unfullscreen
+   #:ffi-window-maximize
+   #:ffi-window-unmaximize
 
-   ;; History
-   #:history-entry
-   #:history-entries
-   #:add-history
+   ;; Status buffer
+   #:status-buffer-show
+   #:status-buffer-hide
+   #:status-buffer-update
+   #:status-buffer-set-left
+   #:status-buffer-set-center
+   #:status-buffer-set-right
 
-   ;; DOM
-   #:document-model
-   #:evaluate-javascript
-
-   ;; Utilities
+   ;; Message buffer
+   #:message
    #:echo
    #:echo-info
    #:echo-warning
    #:echo-error
-   #:with-current-buffer
-   #:with-current-window))
+   #:echo-success
+   #:echo-debug
+
+   ;; History
+   #:add-history-entry
+   #:search-history
+   #:list-history
+   #:clear-history
+   #:history-list
+   #:history-current
+
+   ;; DOM
+   #:make-element
+   #:make-text-node
+   #:make-document
+   #:append-child
+   #:get-element-by-id
+   #:query-selector
+   #:query-selector-all
+   #:get-text-content
+   #:render-html
+   #:parse-html
+
+   ;; Concurrency
+   #:make-channel
+   #:channel-send
+   #:channel-receive
+   #:chan!
+   #:chan?
+   #:run-thread
+   #:with-protect
+
+   ;; Time utilities
+   #:now
+   #:timestamp
+
+   ;; Types
+   #:url-designator
+   #:maybe
+   #:list-of
+
+   ;; Conditions
+   #:mnyxt-condition
+   #:mnyxt-error
+   #:mnyxt-warning
+   #:configuration-error
+   #:buffer-error
+   #:window-error
+
+   ;; Input/Keyscheme
+   #:define-keyscheme
+   #:bind-key
+   #:unbind-key
+   #:lookup-key
+   #:set-current-keyscheme
+   #:normal-keyscheme
+
+   ;; Files
+   #:make-download
+   #:start-download
+   #:cancel-download
+   #:list-downloads
+   #:add-bookmark
+   #:remove-bookmark
+   #:list-bookmarks
+   #:save-session
+   #:restore-session
+
+   ;; Start
+   #:main
+   #:version-string
+   #:print-help))

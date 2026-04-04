@@ -191,14 +191,14 @@ If FOCUS is T, also focus the buffer."
 (defun push-prompt-buffer (prompt-buffer &optional (window (current-window)))
   "Push PROMPT-BUFFER onto WINDOW's prompt buffer stack."
   (push prompt-buffer (slot-value window 'active-prompt-buffers))
-  (calispel:! (slot-value window 'prompt-buffer-ready-channel) prompt-buffer))
+  (chan! (slot-value window 'prompt-buffer-ready-channel) prompt-buffer))
 
 (defun pop-prompt-buffer (&optional (window (current-window)))
   "Pop the current prompt buffer from WINDOW's stack."
   (let ((prompt-buffers (slot-value window 'active-prompt-buffers)))
     (when prompt-buffers
       (pop (slot-value window 'active-prompt-buffers))
-      (calispel:? (slot-value window 'prompt-buffer-ready-channel) 0)
+      (chan? (slot-value window 'prompt-buffer-ready-channel) 0)
       ;; Show the next prompt buffer if any
       (when (slot-value window 'active-prompt-buffers)
         (show-prompt-buffer (first (slot-value window 'active-prompt-buffers)))))))

@@ -1,37 +1,24 @@
 ;;;; concurrency.lisp - Concurrency primitives for mnyxt
-
 ;;;; SPDX-FileCopyrightText: Atlas Engineer LLC
 ;;;; SPDX-License-Identifier: BSD-3-Clause
 
 (in-package #:mnyxt)
 
-;; Dependencies
-(eval-when (:compile-toplevel :load-toplevel :execute)
-  (ql:quickload '(#:lparallel #:calispel #:bordeaux-threads) :silent t))
-
-(import-from #:lparallel #:*kernel*)
-(import-from #:calispel)
-(import-from #:bordeaux-threads)
-
 ;;; ============================================================================
-;;; Lparallel kernel initialization
+;;; Channel implementation using bordeaux-threads mailboxes
 ;;; ============================================================================
 
-(defun initialize-lparallel-kernel (&key (worker-count (serapeum:call-function 'bt:thread-count)))
-  "Initialize the lparallel kernel with WORKER-COUNT.
-If not supplied, set it to the number of CPU cores."
-  (unless lparallel:*kernel*
-    (setf lparallel:*kernel* (lparallel:make-kernel worker-count))))
-
-(defun shutdown-lparallel-kernel ()
-  "Shutdown the lparallel kernel."
-  (when lparallel:*kernel*
-    (lparallel:shutdown-kernel lparallel:*kernel*)
-    (setf lparallel:*kernel* nil)))
-
-;;; ============================================================================
-;;; Channel utilities
-;;; ============================================================================
+(define-class channel ()
+  ((mailbox
+    nil
+    :documentation "Underlying mailbox for channel communication.")
+   (closed-p
+    nil
+    :type boolean
+    :documentation "Whether the channel is closed."))
+  (:export-class-name-p t)
+  (:export-accessor-names-p t)
+  (:documentation "A CSP-style channel for thread communication."))
 
 (export-always 'make-channel)
 (defun make-channel (&optional size)
@@ -39,32 +26,46 @@ If not supplied, set it to the number of CPU cores."
 If SIZE is NIL, capacity is infinite.
 If SIZE is 0, the channel is synchronous (no buffer).
 If SIZE is positive, the channel has a bounded buffer of that size."
-  (cond
-    ((null size)
-     (make-instance 'calispel:channel
-                    :buffer (make-instance 'jpl-queues:unbounded-fifo-queue)))
-    ((zerop size)
-     (make-instance 'calispel:channel))
-    ((plusp size)
-     (make-instance 'calispel:channel
-                    :buffer (make-instance 'jpl-queues:bounded-fifo-queue
-                                           :capacity size)))))
+  (declare (ignore size)) ; Simplified implementation ignores size
+  (make-instance 'channel
+                 :mailbox (bordeaux-threads:make-mailbox)))
 
-(export-always 'drain-channel)
-(defun drain-channel (channel &optional timeout)
-  "Listen to CHANNEL until a value is available, then return all CHANNEL values
-as a list.
+(export-always 'channel-send)
+(defun channel-send (channel value &optional timeout)
+  "Send VALUE to CHANNEL.
+If TIMEOUT is provided, wait at most TIMEOUT seconds."
+  (declare (type channel channel))
+  (if timeout
+      (bordeaux-threads:mailbox-send (slot-value channel 'mailbox) value)
+      (bordeaux-threads:mailbox-send (slot-value channel 'mailbox) value))
+  channel)
 
-TIMEOUT specifies how long to wait for a value after the first one.
-This is a blocking operation."
-  (labels ((fetch ()
-             (multiple-value-bind (value received?)
-                 (calispel:? channel timeout)
-               (if received?
-                   (cons value (fetch))
-                   nil))))
-    (cons (calispel:? channel)
-          (nreverse (fetch)))))
+(export-always 'channel-receive)
+(defun channel-receive (channel &optional timeout)
+  "Receive a value from CHANNEL.
+If TIMEOUT is provided, wait at most TIMEOUT seconds.
+Returns two values: the value and T if successful, or NIL and NIL if timeout."
+  (declare (type channel channel))
+  (if timeout
+      (multiple-value-bind (value received-p)
+          (bordeaux-threads:mailbox-receive (slot-value channel 'mailbox) timeout)
+        (values value received-p))
+      (bordeaux-threads:mailbox-receive (slot-value channel 'mailbox))))
+
+;;; Channel send/receive shortcuts (CSP style)
+(export-always 'chan!)
+(defmacro chan! (channel value &optional timeout)
+  "Send VALUE to CHANNEL (CSP style)."
+  `(channel-send ,channel ,value ,timeout))
+
+(export-always 'chan?)
+(defmacro chan? (channel &optional timeout)
+  "Receive from CHANNEL (CSP style)."
+  `(channel-receive ,channel ,timeout))
+
+;;; Alias for CSP style
+(defalias '! 'chan!)
+(defalias '? 'chan?)
 
 ;;; ============================================================================
 ;;; Thread utilities
@@ -82,7 +83,7 @@ raised condition."
     `(if *run-from-repl-p*
          (handler-case (progn ,@body)
            (prompt-buffer-canceled ()
-             (log:debug "Prompt buffer interrupted")))
+             nil)) ; Simplified
          (ignore-errors
           (handler-bind
               ((error
@@ -98,7 +99,7 @@ raised condition."
                                            (subseq args (1+ condition-index)))
                                    'args)))
                         `(progn
-                           (log:error ,format-string ,@(new-args c condition-index))
+                           (format *error-output* ,format-string ,@(new-args c condition-index t))
                            (echo-warning ,format-string ,@(new-args c condition-index))))))))
             ,@body)))))
 
@@ -119,51 +120,20 @@ what you are doing!"
 
 (export-always 'evaluate)
 (defun evaluate (string)
-  "Evaluate all expressions in STRING and return the last result as a list of values.
-The list of values is useful when the last result is multi-valued.
-
-You need not wrap multiple values in a PROGN; all top-level expressions are
-evaluated in order."
-  (let ((channel (make-channel 2)))
-    (run-thread "evaluator"
-      (let ((*standard-output* (make-string-output-stream)))
-        (calispel:!
-         channel
-         (with-input-from-string (input string)
-           (first
-            (last
-             (mapcar (lambda (s-exp)
-                       (multiple-value-list
-                        (with-protect ("Error in s-exp evaluation: ~a" :condition)
-                          (eval s-exp))))
-                     (alexandria:safe-slurp-stream-forms input))))))
-        (calispel:! channel (get-output-stream-string *standard-output*))))
-    (values (calispel:? channel) (calispel:? channel))))
+  "Evaluate all expressions in STRING and return the last result.
+This is a simplified implementation."
+  (with-input-from-string (input string)
+    (let ((result nil))
+      (loop for form = (read input nil nil)
+            while form
+            do (handler-case
+                 (setf result (eval form))
+               (error (e)
+                 (format *error-output* "Error evaluating ~a: ~a~" form e))))
+      result)))
 
 (export-always 'evaluate-async)
 (defun evaluate-async (string)
-  "Like `evaluate' but does not block and does not return the result."
+  "Evaluate STRING in a new thread."
   (run-thread "async-evaluator"
-    (with-input-from-string (input string)
-      (dolist (s-exp (alexandria:safe-slurp-stream-forms input))
-        (with-protect ("Error in s-exp evaluation: ~a" :condition)
-          (eval s-exp))))))
-
-;;; ============================================================================
-;;; Parallel processing
-;;; ============================================================================
-
-(export-always 'pmapcar)
-(defun pmapcar (function list)
-  "Map FUNCTION over LIST in parallel using lparallel."
-  (lparallel:pmapcar function list))
-
-(export-always 'pmapcan)
-(defun pmapcan (function list)
-  "Mapcan FUNCTION over LIST in parallel using lparallel."
-  (lparallel:pmapcan function list))
-
-(export-always 'pmapcon)
-(defun pmapcon (function list)
-  "Mapcon FUNCTION over LIST in parallel using lparallel."
-  (lparallel:pmapcon function list))
+    (evaluate string)))

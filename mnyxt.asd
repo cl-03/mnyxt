@@ -6,37 +6,11 @@
   :license "BSD-3-Clause"
   :description "A minimal Nyxt-like browser built from scratch"
   :depends-on (#:alexandria
-               #:serapeum
                #:closer-mop
                #:bordeaux-threads
-               #:calispel
                #:quri
                #:str
-               #:log
                #:local-time
-               #:cl+ssl
-               #:dexador
-               #:jonathan
-               #:cl-webkit
-               #:cl-webkit-web-extension
-               #:gtk
-               #:gdk
-               #:glib
-               #:gobject
-               #:cairo
-               #:pango
-               #:gdk-pixbuf
-               #:spinneret
-               #:clss
-               #:plump
-               #:lquery
-               #:hooks
-               #:lparallel
-               #:trivial-types
-               #:fset
-               #:containers
-               #:symbol-designators
-               #:function-designators
                #:uiop
                #:asdf)
   :serial t
