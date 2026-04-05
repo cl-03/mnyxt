@@ -14,7 +14,7 @@
     nil
     :type symbol
     :documentation "Name of the command.")
-   (function
+   (command-function
     nil
     :type function
     :documentation "The command function.")
@@ -22,7 +22,7 @@
     nil
     :type list
     :documentation "List of argument specifications.")
-   (documentation
+   (command-documentation
     nil
     :type (or string null)
     :documentation "Documentation string for the command.")
@@ -72,6 +72,40 @@ PREFIX can be a symbol or string."
                    (list-commands))))
 
 ;;; ============================================================================
+;;; Lambda list builder (must be before define-command macro)
+;;; ============================================================================
+
+(eval-when (:compile-toplevel :load-toplevel :execute)
+  (defun build-lambda-list (arglist)
+    "Build a lambda list from command arglist."
+    (let ((result nil)
+          (current-keyword nil))
+      (dolist (arg arglist)
+        (cond
+          ((member arg '(&optional &rest &key &allow-other-keys))
+           (push arg result)
+           (setf current-keyword arg))
+          ((listp arg)
+           ;; (name default-value) or (name default-value "doc")
+           (let ((name (first arg)))
+             (case current-keyword
+               (&optional
+                (if (second arg)
+                    (push `(,name ,(second arg)) result)
+                    (push name result)))
+               (&key
+                (if (second arg)
+                    (push `(,name ,(second arg)) result)
+                    (push name result)))
+               (&rest (push name result))
+               (t (push name result)))))
+          (t
+           (case current-keyword
+             (&key (push `(,arg t) result))
+             (t (push arg result))))))
+      (nreverse result))))
+
+;;; ============================================================================
 ;;; Define command macro
 ;;; ============================================================================
 
@@ -97,7 +131,6 @@ Example:
     (load-url buffer url))"
   (let ((docstring nil)
         (arg-specs nil)
-        (simple-args nil)
         (body-start body))
     ;; Extract docstring if present
     (when (and body (stringp (car body)))
@@ -122,43 +155,35 @@ Example:
         (t
          ;; Simple symbol
          (push (list arg 't "") arg-specs))))
-    ;; Build function lambda list
-    (let ((lambda-list (build-lambda-list arglist)))
-      `(progn
-         ;; Define the command function
-         (defun ,name ,lambda-list
-           ,@body-start)
-         ;; Register the command
-         (register-command
-          (make-instance 'command
-                         :name ',name
-                         :function #',name
-                         :arguments ,(nreverse arg-specs)
-                         :documentation ,docstring))
-         ',name))))
-
-(defun build-lambda-list (arglist)
-  "Build a lambda list from command arglist."
-  (let ((result nil)
-        (current-keyword nil))
-    (dolist (arg arglist)
-      (cond
-        ((member arg '(&optional &rest &key &allow-other-keys))
-         (push arg result)
-         (setf current-keyword arg))
-        ((listp arg)
-         ;; (name type) or (name type "doc")
-         (let ((name (first arg)))
-           (case current-keyword
-             (&optional (push `(,name ,(or (second arg) 't)) result))
-             (&key (push `(,name ,(or (second arg) 't)) result))
-             (&rest (push name result))
-             (t (push name result)))))
-        (t
-         (case current-keyword
-           (&key (push `(,arg t) result))
-           (t (push arg result))))))
-    (nreverse result)))
+    ;; Build function lambda list from arg-specs
+    (let ((lambda-list nil)
+          (current-keyword nil))
+      (dolist (spec (nreverse arg-specs))
+        (cond
+          ((member spec '(&optional &rest &key &allow-other-keys))
+           (push spec lambda-list)
+           (setf current-keyword spec))
+          ((eq current-keyword '&rest)
+           (push (first spec) lambda-list))
+          ((eq current-keyword '&optional)
+           (push (list (first spec) (second spec)) lambda-list))
+          (t
+           (push (first spec) lambda-list))))
+      ;; Use an internal function name (cmd- prefix) to avoid conflicts
+      ;; with existing functions of the same name
+      (let ((internal-name (intern (format nil "CMD-~A" (symbol-name name)))))
+        `(progn
+           ;; Define the command function with internal name
+           (defun ,internal-name ,(nreverse lambda-list)
+             ,@body-start)
+           ;; Register the command under the public name
+           (register-command
+            (make-instance 'command
+                           :name ',name
+                           :command-function #',internal-name
+                           :arguments ',(nreverse arg-specs)
+                           :command-documentation ,docstring))
+           ',name)))))
 
 ;;; ============================================================================
 ;;; Command execution
@@ -172,7 +197,7 @@ NAME can be a symbol, string, or command instance."
                      name
                      (find-command name))))
     (if command
-        (apply (slot-value command 'function) args)
+        (apply (slot-value command 'command-function) args)
         (error "Unknown command: ~a" name))))
 
 (export-always 'commandp)
@@ -233,7 +258,7 @@ PREFIX can be a string or symbol."
         (format t "~&~a~%  Arguments: ~a~%  ~a~%"
                 (slot-value command 'name)
                 (slot-value command 'arguments)
-                (or (slot-value command 'documentation) "No documentation."))
+                (or (slot-value command 'command-documentation) "No documentation."))
         (format t "~&Unknown command: ~a~%" name))))
 
 ;;; ============================================================================
@@ -248,11 +273,9 @@ PREFIX can be a string or symbol."
   "Close the current window."
   (delete-current-window))
 
-(define-command open (&optional (url ""))
+(define-command open (&rest args)
   "Open a URL in a new buffer."
-  (let ((url (if (string-empty-p url)
-                 (prompt-for-url)
-                 url)))
+  (let ((url (or (first args) (prompt-for-url))))
     (when url
       (make-buffer :url url :load-url-p t))))
 

@@ -10,7 +10,7 @@
 ;;; ============================================================================
 
 (define-class prompt-buffer ()
-  ((prompt
+  ((prompt-text
     ""
     :type string
     :documentation "The prompt text shown to the user.")
@@ -86,8 +86,8 @@
   "Print prompt buffer representation."
   (print-unreadable-object (prompt-buffer stream :type t)
     (format stream "~a"
-            (subseq (slot-value prompt-buffer 'prompt) 0
-                    (min 30 (length (slot-value prompt-buffer 'prompt)))))))
+            (subseq (slot-value prompt-buffer 'prompt-text) 0
+                    (min 30 (length (slot-value prompt-buffer 'prompt-text)))))))
 
 ;;; ============================================================================
 ;;; Prompt buffer creation
@@ -95,7 +95,7 @@
 
 (export-always 'make-prompt-buffer)
 (defun make-prompt-buffer (&key
-                           (prompt "M-x ")
+                           (prompt-text "M-x ")
                            (initial-value nil)
                            (default-value nil)
                            (completion-function nil)
@@ -106,7 +106,7 @@
                            (case-sensitive-p nil))
   "Create a new prompt buffer.
 
-PROMPT: The text to display.
+PROMPT-TEXT: The text to display.
 INITIAL-VALUE: Initial input value.
 DEFAULT-VALUE: Default value if user submits empty input.
 COMPLETION-FUNCTION: Function to generate completions.
@@ -115,7 +115,7 @@ ALLOW-EMPTY-P: Whether empty input is allowed.
 PASSWORD-P: Whether to hide input.
 MULTI-LINE-P: Whether multi-line input is allowed."
   (let ((prompt-buffer (make-instance 'prompt-buffer
-                                      :prompt prompt
+                                      :prompt-text prompt-text
                                       :initial-value initial-value
                                       :default-value default-value
                                       :completion-function completion-function
@@ -176,7 +176,7 @@ MULTI-LINE-P: Whether multi-line input is allowed."
       (setf (slot-value prompt-buffer 'input) new-input)
       (setf (slot-value prompt-buffer 'cursor-position) (1+ pos))
       ;; Run input hook
-      (hooks:run-hook (slot-value prompt-buffer 'input-hook) prompt-buffer)
+      (run-hook (slot-value prompt-buffer 'input-hook) prompt-buffer)
       ;; Update completions
       (update-completions prompt-buffer))))
 
@@ -193,7 +193,7 @@ MULTI-LINE-P: Whether multi-line input is allowed."
           (setf (slot-value prompt-buffer 'input) new-input)
           (setf (slot-value prompt-buffer 'cursor-position) (1- pos))
           ;; Run input hook
-          (hooks:run-hook (slot-value prompt-buffer 'input-hook) prompt-buffer)
+          (run-hook (slot-value prompt-buffer 'input-hook) prompt-buffer)
           ;; Update completions
           (update-completions prompt-buffer))))))
 
@@ -210,7 +210,7 @@ MULTI-LINE-P: Whether multi-line input is allowed."
                                       (subseq input (1+ pos)))))
           (setf (slot-value prompt-buffer 'input) new-input)
           ;; Run input hook
-          (hooks:run-hook (slot-value prompt-buffer 'input-hook) prompt-buffer)
+          (run-hook (slot-value prompt-buffer 'input-hook) prompt-buffer)
           ;; Update completions
           (update-completions prompt-buffer))))))
 
@@ -238,7 +238,7 @@ DIRECTION can be :left, :right, :home, or :end."
     (setf (slot-value prompt-buffer 'cursor-position) 0)
     (setf (slot-value prompt-buffer 'completions) nil)
     ;; Run input hook
-    (hooks:run-hook (slot-value prompt-buffer 'input-hook) prompt-buffer)))
+    (run-hook (slot-value prompt-buffer 'input-hook) prompt-buffer)))
 
 ;;; ============================================================================
 ;;; Input completion
@@ -335,7 +335,7 @@ Validates input and runs complete-input-hook if valid."
   (when prompt-buffer
     (if (prompt-buffer-validate prompt-buffer)
         (progn
-          (hooks:run-hook (slot-value prompt-buffer 'complete-input-hook) prompt-buffer)
+          (run-hook (slot-value prompt-buffer 'complete-input-hook) prompt-buffer)
           t)
         nil)))
 
@@ -343,7 +343,7 @@ Validates input and runs complete-input-hook if valid."
 (defun prompt-buffer-abort (&optional (prompt-buffer (current-prompt-buffer)))
   "Abort prompt and hide prompt buffer."
   (when prompt-buffer
-    (hooks:run-hook (slot-value prompt-buffer 'abort-hook) prompt-buffer)
+    (run-hook (slot-value prompt-buffer 'abort-hook) prompt-buffer)
     (hide-prompt-buffer prompt-buffer)))
 
 ;;; ============================================================================

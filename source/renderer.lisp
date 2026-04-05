@@ -22,11 +22,11 @@
   "Load URL in BUFFER (FFI stub).
 This function should be overridden by the actual renderer implementation."
   (format t "~&[RENDERER] Loading ~a in buffer ~a~%"
-          (quri:render-uri (slot-value buffer 'url))
+          (render-uri (slot-value buffer 'url))
           (slot-value buffer 'id))
   ;; Simulate loading completion
   (setf (slot-value buffer 'loading-p) nil)
-  (setf (slot-value buffer 'title) (quri:render-uri (slot-value buffer 'url))))
+  (setf (slot-value buffer 'title) (render-uri (slot-value buffer 'url))))
 
 (export-always 'ffi-buffer-stop)
 (defun ffi-buffer-stop (buffer)

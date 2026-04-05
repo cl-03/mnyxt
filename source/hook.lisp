@@ -19,7 +19,7 @@
     nil
     :type list
     :documentation "List of handlers in this hook.")
-   (documentation
+   (hook-documentation
     nil
     :type (or string null)
     :documentation "Documentation string for the hook."))
@@ -54,10 +54,8 @@ The LAMBDA-LIST specifies the arguments that hook handlers will receive.
 Example:
   (define-hook-type browser (function (browser))
     \"Hook acting on browser instances.\")"
-  `(progn
-     (defun ,(intern (format nil "~a-DOCUMENTATION" name)) ()
-       ,docstring)
-     ',name))
+  (declare (ignore name lambda-list docstring))
+  nil)
 
 ;;; Handler creation
 (export-always 'make-handler)
@@ -164,6 +162,6 @@ Returns the results from all handlers."
 
 ;;; Hook creation helper
 (export-always 'make-hook)
-(defun make-hook (&key name documentation)
+(defun make-hook (&key name hook-documentation)
   "Create a new hook instance."
-  (make-instance 'hook :name name :documentation documentation))
+  (make-instance 'hook :name name :hook-documentation hook-documentation))

@@ -12,7 +12,7 @@
 (define-class history-entry ()
   ((url
     nil
-    :type quri:uri
+    :type uri
     :documentation "URL of the history entry.")
    (title
     ""
@@ -39,7 +39,7 @@
   (print-unreadable-object (entry stream :type t)
     (format stream "~a - ~a"
             (slot-value entry 'title)
-            (quri:render-uri (slot-value entry 'url)))))
+            (render-uri (slot-value entry 'url)))))
 
 ;;; ============================================================================
 ;;; Global history
@@ -93,7 +93,7 @@ If FILE is NIL or doesn't exist, create an empty history."
 (defun add-history-entry (url title)
   "Add a new entry to the global history.
 If URL already exists, update its visit count and last visit time."
-  (let ((url (if (quri:uri-p url) url (quri:uri url))))
+  (let ((url (if (uri-p url) url (uri url))))
     (let ((existing (find-history-entry-by-url url)))
       (if existing
           ;; Update existing entry
@@ -111,10 +111,10 @@ If URL already exists, update its visit count and last visit time."
 (export-always 'find-history-entry-by-url)
 (defun find-history-entry-by-url (url)
   "Find history entry by URL."
-  (let ((url (if (quri:uri-p url) url (quri:uri url))))
+  (let ((url (if (uri-p url) url (uri url))))
     (find-if (lambda (entry)
-               (string= (quri:render-uri (slot-value entry 'url))
-                        (quri:render-uri url)))
+               (string= (render-uri (slot-value entry 'url))
+                        (render-uri url)))
              *global-history*)))
 
 (export-always 'find-history-entry-by-title)
@@ -135,7 +135,7 @@ Returns up to LIMIT entries."
                         (string-downcase (slot-value entry 'title))
                         :test #'char-equal)
                 (search query-lower
-                        (string-downcase (quri:render-uri (slot-value entry 'url)))
+                        (string-downcase (render-uri (slot-value entry 'url)))
                         :test #'char-equal))
         (push entry results))
       (when (>= (length results) limit)
@@ -157,7 +157,7 @@ Returns up to LIMIT entries."
 (export-always 'delete-history-by-url)
 (defun delete-history-by-url (url)
   "Delete all history entries for URL."
-  (let ((url (if (quri:uri-p url) url (quri:uri url))))
+  (let ((url (if (uri-p url) url (uri url))))
     (setf *global-history*
           (remove-if (lambda (entry)
                        (string= (quri:render-uri (slot-value entry 'url))
@@ -170,7 +170,7 @@ Returns up to LIMIT entries."
 BEFORE-DATE should be a timestamp."
   (setf *global-history*
         (remove-if (lambda (entry)
-                     (local-time:< (slot-value entry 'timestamp) before-date))
+                     (< (slot-value entry 'timestamp) before-date))
                    *global-history*)))
 
 ;;; ============================================================================
@@ -183,8 +183,8 @@ BEFORE-DATE should be a timestamp."
 Entries are sorted by last visit time (most recent first)."
   (let ((sorted (sort (copy-list *global-history*)
                       (lambda (a b)
-                        (local-time:> (slot-value a 'last-visit)
-                                      (slot-value b 'last-visit))))))
+                        (> (slot-value a 'last-visit)
+                           (slot-value b 'last-visit))))))
     (subseq sorted 0 (min limit (length sorted)))))
 
 (export-always 'list-history-by-date)
@@ -193,8 +193,8 @@ Entries are sorted by last visit time (most recent first)."
   (let ((results nil))
     (dolist (entry *global-history*)
       (let ((timestamp (slot-value entry 'timestamp)))
-        (when (and (local-time:<= start-date timestamp)
-                   (local-time:<= timestamp end-date))
+        (when (and (<= start-date timestamp)
+                   (<= timestamp end-date))
           (push entry results))))
     (when limit
       (setf results (subseq results 0 (min limit (length results)))))
@@ -278,9 +278,9 @@ Only includes entries with at least MIN-COUNT visits."
           (setf oldest timestamp))
         (unless newest
           (setf newest timestamp))
-        (when (local-time:< timestamp oldest)
+        (when (< timestamp oldest)
           (setf oldest timestamp))
-        (when (local-time:> timestamp newest)
+        (when (> timestamp newest)
           (setf newest timestamp))))
     (list :total-entries total
           :total-visits total-visits

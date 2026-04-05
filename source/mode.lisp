@@ -31,12 +31,12 @@
     :type boolean
     :documentation "Whether the mode is enabled.")
    (enable-hook
-    (make-instance 'hooks:handler)
-    :type hooks:handler
+    (make-instance 'handler)
+    :type handler
     :documentation "Hook run when enabling the mode.")
    (disable-hook
-    (make-instance 'hooks:handler)
-    :type hooks:handler
+    (make-instance 'handler)
+    :type handler
     :documentation "Hook run when disabling the mode.")
    (keyscheme-map
     nil
@@ -62,13 +62,13 @@ Modes are the primary way to extend mnyxt's behavior."))
   "Enable MODE.
 Run the enable-hook after enabling."
   (setf (slot-value mode 'enabled-p) t)
-  (hooks:run-hook (slot-value mode 'enable-hook) mode)
+  (run-hook (slot-value mode 'enable-hook) mode)
   mode)
 
 (defmethod disable ((mode mode) &key &allow-other-keys)
   "Disable MODE.
 Run the disable-hook before disabling."
-  (hooks:run-hook (slot-value mode 'disable-hook) mode)
+  (run-hook (slot-value mode 'disable-hook) mode)
   (setf (slot-value mode 'enabled-p) nil)
   mode)
 
@@ -83,19 +83,17 @@ Run the disable-hook before disabling."
 ;;; ============================================================================
 
 (export-always 'define-mode)
-(defmacro define-mode (name ((&rest superclasses) &body slot-docs) &body body)
+(defmacro define-mode (name (&rest superclasses) &body body)
   "Define a new mode class with NAME.
 
 SYNTAX:
-  (define-mode name ((&rest superclasses) &body slot-docs)
+  (define-mode name (&rest superclasses)
     \"Documentation string.\"
-    slot-definitions
+    slot-options
     &body body)
 
-SLOT-DOCS can contain:
-- visible-in-status-p: Whether mode is shown in status bar
-- glyph: Short string for status bar
-- keyscheme-map: Key bindings for the mode
+SLOT-OPTIONS is a list of (option-name value) pairs.
+Recognized options: visible-in-status-p, glyph, keyscheme-map
 
 Example:
   (define-mode my-mode ()
@@ -105,24 +103,30 @@ Example:
   (let ((docstring nil)
         (slots nil)
         (mode-body nil))
-    ;; Parse body
+    ;; Parse body - first element might be docstring, followed by slot options
     (dolist (item body)
       (cond
+        ;; Docstring
         ((and (stringp item) (null docstring))
          (setf docstring item))
-        ((and (listp item) (eq (car item) 'visible-in-status-p))
-         (push `(visible-in-status-p ,(cadr item)) slots))
-        ((and (listp item) (eq (car item) 'glyph))
-         (push `(glyph ,(cadr item)) slots))
-        ((and (listp item) (eq (car item) 'keyscheme-map))
-         (push `(keyscheme-map ,@(cdr item)) slots))
+        ;; Slot options (list starting with known option names)
+        ((and (listp item) (member (car item) '(visible-in-status-p glyph keyscheme-map)))
+         (case (car item)
+           (visible-in-status-p (push `(visible-in-status-p ,(cadr item)) slots))
+           (glyph (push `(glyph ,(cadr item)) slots))
+           (keyscheme-map (push `(keyscheme-map ,@(cdr item)) slots))))
+        ;; List of slot options
+        ((and (listp item) (listp (car item)) (member (caar item) '(visible-in-status-p glyph keyscheme-map)))
+         (dolist (opt item)
+           (case (car opt)
+             (visible-in-status-p (push `(visible-in-status-p ,(cadr opt)) slots))
+             (glyph (push `(glyph ,(cadr opt)) slots))
+             (keyscheme-map (push `(keyscheme-map ,@(cdr opt)) slots)))))
+        ;; Everything else goes to mode body
         (t (push item mode-body))))
     ;; Build class definition
     `(progn
-       (define-class ,name (,@(if (listp superclasses)
-                                  superclasses
-                                  (list 'mode))
-                              ,@(when (listp superclasses) superclasses (list mode)))
+       (define-class ,name ,(if superclasses superclasses '(mode))
          (,@slots)
          ,@(when docstring `((:documentation ,docstring)))
          (:export-class-name-p t)

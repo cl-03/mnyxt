@@ -9,9 +9,8 @@
 ;;; Type definitions
 ;;; ============================================================================
 
-(deftype string-designator ()
-  "A string or symbol that can be converted to a string."
-  '(or string symbol))
+;; Note: STRING-DESIGNATOR is available from ALEXANDRIA
+;; Note: HASH-TABLE, ALIST are built-in Common Lisp types
 
 (deftype function-designator ()
   "A function or symbol that names a function."
@@ -19,32 +18,24 @@
 
 (deftype list-of (type)
   "A list where all elements are of TYPE."
-  `(cons ,type (or null (list-of ,type))))
+  (declare (ignore type))
+  'list)
 
 (deftype maybe (type)
   "TYPE or NIL."
   `(or null ,type))
 
-(deftype unsigned-byte ()
-  "An unsigned byte (8-bit)."
-  '(integer 0 255))
-
 (deftype property-list ()
   "A property list (plist)."
   'list)
 
-(deftype alist ()
-  "An association list."
-  'list)
+;;; ============================================================================
+;;; URL types and predicates
+;;; ============================================================================
 
-(deftype hash-table ()
-  "A hash table."
-  'hash-table)
-
-;;; URL types
 (deftype url-designator ()
   "A string, symbol, or URI that can be converted to a URL."
-  '(or string symbol quri:uri pathname))
+  '(or string symbol uri pathname))
 
 ;;; ============================================================================
 ;;; Type predicates
@@ -53,17 +44,18 @@
 (defun url-empty-p (url)
   "Return T if URL is empty or invalid."
   (or (null url)
-      (string-empty-p (if (quri:uri-p url)
-                          (quri:render-uri url)
-                          (princ-to-string url)))))
+      (let ((str (if (uri-p url)
+                     (render-uri url)
+                     (princ-to-string url))))
+        (or (null str) (string= str "")))))
 
 (defun valid-url-p (url)
   "Return T if URL is a valid URI string."
   (handler-case
       (progn
-        (quri:uri url)
+        (uri url)
         t)
-    (quri:uri-error nil)))
+    (uri-error () nil)))
 
 ;;; ============================================================================
 ;;; coerce utilities
@@ -72,13 +64,13 @@
 (defun coerce-to-url (url-designator)
   "Coerce URL-DESIGNATOR to a QURI:URI object."
   (etypecase url-designator
-    (quri:uri url-designator)
-    (string (quri:uri url-designator))
-    (symbol (quri:uri (symbol-name url-designator)))
+    (uri url-designator)
+    (string (uri url-designator))
+    (symbol (uri (symbol-name url-designator)))
     (pathname (quri.uri.file:make-uri-file :path url-designator))))
 
 (defun render-url (url)
   "Render URL to a display string."
-  (if (quri:uri-p url)
-      (quri:render-uri url)
+  (if (uri-p url)
+      (render-uri url)
       (princ-to-string url)))

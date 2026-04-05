@@ -14,7 +14,7 @@
     nil
     :type symbol
     :documentation "Name of the keyscheme.")
-   (documentation
+   (keyscheme-documentation
     nil
     :type (or string null)
     :documentation "Documentation string for the keyscheme.")
@@ -84,7 +84,7 @@ Example:
        (defparameter ,name
          (let ((keyscheme (make-instance 'keyscheme
                                          :name ',name
-                                         :documentation ,docstring)))
+                                         :keyscheme-documentation ,docstring)))
            ,@(mapcar (lambda (b)
                        `(setf (gethash ,(first b)
                                        (slot-value keyscheme 'bindings))
@@ -99,11 +99,11 @@ Example:
 ;;; ============================================================================
 
 (export-always 'make-keyscheme)
-(defun make-keyscheme (name &key documentation)
+(defun make-keyscheme (name &key keyscheme-documentation)
   "Create a new keyscheme with NAME."
   (let ((keyscheme (make-instance 'keyscheme
                                   :name name
-                                  :documentation documentation)))
+                                  :keyscheme-documentation keyscheme-documentation)))
     (setf (gethash name *keyschemes*) keyscheme)
     keyscheme))
 
@@ -181,8 +181,8 @@ Returns NIL if no binding is found."
     (if keyscheme
         (progn
           (format t "~&~a~%" (slot-value keyscheme 'name))
-          (when (slot-value keyscheme 'documentation)
-            (format t "  ~a~%" (slot-value keyscheme 'documentation)))
+          (when (slot-value keyscheme 'keyscheme-documentation)
+            (format t "  ~a~%" (slot-value keyscheme 'keyscheme-documentation)))
           (format t "  Bindings:~%")
           (maphash (lambda (keys command)
                      (format t "    ~a => ~a~%" keys command))

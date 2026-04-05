@@ -5,15 +5,6 @@
 (in-package #:mnyxt)
 
 ;;; ============================================================================
-;;; Export helper - must be defined first
-;;; ============================================================================
-
-(defmacro export-always (symbol &optional (package (symbol-package symbol)))
-  "Export SYMBOL from PACKAGE, ensuring it's exported even during compilation."
-  `(eval-when (:compile-toplevel :load-toplevel :execute)
-     (export ',symbol ,package)))
-
-;;; ============================================================================
 ;;; Global state
 ;;; ============================================================================
 
@@ -23,31 +14,27 @@
   (defvar *run-from-repl-p* t
     "Whether Nyxt is being run from a REPL.")
   (defvar *options* '()
-    "Command-line options plist."))
-
-(export-always *headless-p*)
-(export-always *run-from-repl-p*)
-(export-always *options*)
+    "Command-line options plist.")
+  (defvar *current-buffer* nil
+    "The currently active buffer.")
+  (defvar *current-window* nil
+    "The currently active window.")
+  (defvar *current-prompt-buffer* nil
+    "The currently active prompt buffer."))
 
 ;;; ============================================================================
 ;;; Debugging and logging
 ;;; ============================================================================
 
 (defun echo (format-string &rest args)
-  "Display a message to the user with FORMAT-STRING and ARGS.
-Similar to Emacs's `message' function."
+  "Display a message to the user with FORMAT-STRING and ARGS."
   (let ((message (apply #'format nil format-string args)))
-    ;; In a full implementation, this would update the message buffer
     (format t "~&[ECHO] ~a~%" message)
     message))
 
-(export-always echo)
-
 (defun echo-info (format-string &rest args)
   "Display an informational message."
-  (apply #'echo (concatenate 'string "[INFO] " format-string) args))
-
-(export-always echo-info)
+  (echo (concatenate 'string "[INFO] " format-string) args))
 
 (defun echo-warning (format-string &rest args)
   "Display a warning message."
@@ -55,68 +42,11 @@ Similar to Emacs's `message' function."
     (format t "~&[WARNING] ~a~%" message)
     message))
 
-(export-always echo-warning)
-
 (defun echo-error (format-string &rest args)
   "Display an error message."
   (let ((message (apply #'format nil format-string args)))
     (format t "~&[ERROR] ~a~%" message)
     message))
-
-(export-always echo-error)
-
-;;; ============================================================================
-;;; Current object accessors
-;;; ============================================================================
-
-(defvar *current-buffer* nil
-  "The currently active buffer.")
-
-(defvar *current-window* nil
-  "The currently active window.")
-
-(defvar *current-prompt-buffer* nil
-  "The currently active prompt buffer.")
-
-(export-always *current-buffer*)
-(export-always *current-window*)
-(export-always *current-prompt-buffer*)
-
-(defun current-buffer ()
-  "Return the current buffer."
-  *current-buffer*)
-
-(export-always current-buffer)
-
-(defun (setf current-buffer) (value)
-  "Set the current buffer."
-  (setq *current-buffer* value))
-
-(export-always (setf current-buffer))
-
-(defun current-window ()
-  "Return the current window."
-  *current-window*)
-
-(export-always current-window)
-
-(defun (setf current-window) (value)
-  "Set the current window."
-  (setq *current-window* value))
-
-(export-always (setf current-window))
-
-(defun current-prompt-buffer ()
-  "Return the current prompt buffer."
-  *current-prompt-buffer*)
-
-(export-always current-prompt-buffer)
-
-(defun (setf current-prompt-buffer) (value)
-  "Set the current prompt buffer."
-  (setq *current-prompt-buffer* value))
-
-(export-always (setf current-prompt-buffer))
 
 ;;; ============================================================================
 ;;; Context macros
@@ -127,21 +57,15 @@ Similar to Emacs's `message' function."
   `(let ((*current-buffer* ,buffer))
      ,@body))
 
-(export-always with-current-buffer)
-
 (defmacro with-current-window ((window) &body body)
   "Execute BODY with WINDOW as the current window."
   `(let ((*current-window* ,window))
      ,@body))
 
-(export-always with-current-window)
-
 (defmacro with-current-prompt-buffer ((prompt-buffer) &body body)
   "Execute BODY with PROMPT-BUFFER as the current prompt buffer."
   `(let ((*current-prompt-buffer* ,prompt-buffer))
      ,@body))
-
-(export-always with-current-prompt-buffer)
 
 ;;; ============================================================================
 ;;; String utilities
@@ -151,13 +75,9 @@ Similar to Emacs's `message' function."
   "Return T if S is an empty string or NIL."
   (or (null s) (string= s "")))
 
-(export-always string-emptyp)
-
 (defun string-empty-p (s)
   "Alias for STRING-EMPTYP."
   (string-emptyp s))
-
-(export-always string-empty-p)
 
 ;;; ============================================================================
 ;;; Pathname utilities
@@ -170,15 +90,12 @@ Similar to Emacs's `message' function."
                    :name nil
                    :type nil)))
 
-(export-always ensure-directory-pathname)
-
 ;;; ============================================================================
 ;;; Class utilities
 ;;; ============================================================================
 
 (defmacro define-class (name superclasses slots &rest options)
-  "Define a class with named slots and default values.
-This is a simplified version of Nyxt's define-class macro."
+  "Define a class with named slots and default values."
   (let ((class-options nil)
         (slot-defs nil)
         (export-class-p nil)
@@ -218,50 +135,62 @@ This is a simplified version of Nyxt's define-class macro."
               (:reader (setf slot-reader val))
               (:writer (setf slot-writer val))
               (:accessor (setf slot-accessor val)))))
+        ;; Auto-generate accessor if :export-accessor-names-p is set and no accessor specified
+        (when (and export-accessors-p (null slot-accessor) (null slot-reader))
+          (setf slot-accessor slot-name))
         ;; Build slot definition
         (let ((slot-def `(,slot-name)))
+          ;; Add initarg for keyword initialization
+          (push :initarg slot-def)
+          (push (intern (symbol-name slot-name) :keyword) slot-def)
           (when slot-initform
-            (push `:initform ,slot-initform slot-def))
+            (push :initform slot-def)
+            (push slot-initform slot-def))
           (when slot-type
-            (push `:type ,slot-type slot-def))
+            (push :type slot-def)
+            (push slot-type slot-def))
           (when slot-doc
-            (push `:documentation ,slot-doc slot-def))
+            (push :documentation slot-def)
+            (push slot-doc slot-def))
           (when slot-reader
-            (push `:reader ,slot-reader slot-def))
+            (push :reader slot-def)
+            (push slot-reader slot-def))
           (when slot-writer
-            (push `:writer ,slot-writer slot-def))
+            (push :writer slot-def)
+            (push slot-writer slot-def))
           (when slot-accessor
-            (push `:accessor ,slot-accessor slot-def))
+            (push :accessor slot-def)
+            (push slot-accessor slot-def))
           (push (nreverse slot-def) slot-defs))))
-    ;; Build class definition
-    (let ((exports-for-class
-           (when export-class-p
-             `((export ',(intern (symbol-name name) (symbol-package name)))))
-          (exports-for-accessors
-           (when export-accessors-p
-             (let ((exports nil))
-               (dolist (slot slots)
-                 (let ((accessor nil)
-                       (reader nil)
-                       (writer nil))
-                   ;; Find accessor/reader/writer
-                   (when (and (listp slot) (cddr slot))
-                     (loop for (key val) on (cddr slot) by #'cddr do
-                       (case key
-                         (:accessor (setf accessor val))
-                         (:reader (setf reader val))
-                         (:writer (setf writer val)))))
-                   (when accessor
-                     (push `(export ',(intern (symbol-name accessor) (symbol-package name))) exports))
-                   (when reader
-                     (push `(export ',(intern (symbol-name reader) (symbol-package name))) exports))
-                   (when writer
-                     (push `(export ',(intern (symbol-name writer) (symbol-package name))) exports))))
-               exports)))
-          (exports-for-predicate
-           (when export-predicate-p
-             `((export ',(intern (concatenate 'string (symbol-name name) "-P")
-                                       (symbol-package name))))))
+    ;; Build export forms
+    (let ((export-forms nil))
+      (when export-class-p
+        (push `(export (quote ,(intern (symbol-name name) (symbol-package name)))) export-forms))
+      (when export-accessors-p
+        (dolist (slot slots)
+          (let ((accessor nil)
+                (reader nil)
+                (writer nil)
+                (slot-name (car slot)))
+            (when (and (listp slot) (cddr slot))
+              (loop for (key val) on (cddr slot) by #'cddr do
+                (case key
+                  (:accessor (setf accessor val))
+                  (:reader (setf reader val))
+                  (:writer (setf writer val)))))
+            ;; Auto-generate accessor name if not specified
+            (when (and (null accessor) (null reader))
+              (setf accessor slot-name))
+            (when accessor
+              (push `(export (quote ,(intern (symbol-name accessor) (symbol-package name)))) export-forms))
+            (when reader
+              (push `(export (quote ,(intern (symbol-name reader) (symbol-package name)))) export-forms))
+            (when writer
+              (push `(export (quote ,(intern (symbol-name writer) (symbol-package name)))) export-forms)))))
+      (when export-predicate-p
+        (push `(export (quote ,(intern (concatenate 'string (symbol-name name) "-P")
+                                              (symbol-package name)))) export-forms))
+      ;; Build class definition
       `(eval-when (:compile-toplevel :load-toplevel :execute)
          (defclass ,name ,(if (listp superclasses) superclasses (list superclasses))
            ,(nreverse slot-defs)
@@ -269,8 +198,24 @@ This is a simplified version of Nyxt's define-class macro."
            ,@(when (not (eq metaclass 'standard-class))
                `((:metaclass ,metaclass)))
            ,@class-options)
-         ,@exports-for-class
-         ,@exports-for-accessors
-         ,@exports-for-predicate))))
+         ,@export-forms))))
 
-(export-always define-class)
+;;; ============================================================================
+;;; Export utilities
+;;; ============================================================================
+
+(defmacro export-always (symbols)
+  "Export SYMBOLS from the current package at compile-time, load-time, and execute-time.
+SYMBOLS can be a single symbol or a list of symbols."
+  (let* ((symbols-list (if (listp symbols)
+                           (if (and (eq (car symbols) 'quote) (null (cddr symbols)))
+                               (list (cadr symbols))
+                               symbols)
+                           (list symbols)))
+         (export-forms nil))
+    (dolist (s symbols-list)
+      (if (and (listp s) (eq (car s) 'setf))
+          (push `(export '(setf ,(cadr s))) export-forms)
+          (push `(export ',s) export-forms)))
+    `(eval-when (:compile-toplevel :load-toplevel :execute)
+       ,@export-forms)))

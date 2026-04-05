@@ -9,13 +9,10 @@
 ;;; Hook type definitions
 ;;; ============================================================================
 
-(define-hook-type keymaps-buffer
-    (function ((list-of keymaps:keymap) buffer)
-              (values &optional (list-of keymaps:keymap) buffer))
-  "Hook to modify keymaps.")
-
-(define-hook-type url->url (function (quri:uri) quri:uri)
-  "Hook getting a URI and returning same/another one.")
+;; Hook type markers (symbols used to identify hook types)
+(eval-when (:compile-toplevel :load-toplevel :execute)
+  (defparameter *keymaps-buffer-hook-type* 'keymaps-buffer)
+  (defparameter *url->url-hook-type* 'url->url))
 
 ;;; ============================================================================
 ;;; Buffer class
@@ -27,8 +24,8 @@
     :type unsigned-byte
     :documentation "Unique identifier for a buffer.")
    (url
-    (quri:uri "")
-    :type quri:uri
+    (uri "")
+    :type uri
     :documentation "Current URL of the buffer.")
    (title
     ""
@@ -193,30 +190,6 @@ representation of HTML documents."))
 ;;; Buffer creation and deletion
 ;;; ============================================================================
 
-(export-always 'make-buffer)
-(defun make-buffer (&key (url "about:blank") (load-url-p t))
-  "Create a new buffer.
-If LOAD-URL-P is T, load the URL immediately."
-  (let ((buffer (make-instance 'buffer :url (quri:uri url))))
-    (push buffer *buffer-list*)
-    (setf (current-buffer) buffer)
-    ;; Initialize default modes
-    (dolist (mode-symbol (slot-value buffer 'default-modes))
-      (enable-mode mode-symbol buffer))
-    ;; Load URL if requested
-    (when load-url-p
-      (load-url buffer url))
-    buffer))
-
-(export-always 'delete-buffer)
-(defun delete-buffer (buffer)
-  "Delete BUFFER."
-  (hooks:run-hook (slot-value buffer 'buffer-delete-hook) buffer)
-  (setf *buffer-list* (remove buffer *buffer-list*))
-  (when (eq *current-buffer* buffer)
-    (setf *current-buffer* (first *buffer-list*)))
-  buffer)
-
 ;;; ============================================================================
 ;;; URL loading
 ;;; ============================================================================
@@ -224,12 +197,12 @@ If LOAD-URL-P is T, load the URL immediately."
 (export-always 'load-url)
 (defun load-url (buffer url)
   "Load URL in BUFFER."
-  (let ((url (if (quri:uri-p url) url (quri:uri url))))
+  (let ((url (if (uri-p url) url (uri url))))
     (setf (slot-value buffer 'url) url)
     (setf (slot-value buffer 'loading-p) t)
-    (setf (slot-value buffer 'title) (quri:render-uri url))
+    (setf (slot-value buffer 'title) (render-uri url))
     ;; Add to history
-    (add-history buffer url (quri:render-uri url))
+    (add-history buffer url (render-uri url))
     ;; In a full implementation, this would call the renderer
     (ffi-buffer-load buffer url)))
 

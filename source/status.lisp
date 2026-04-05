@@ -127,7 +127,7 @@
   "Update the status bar display."
   (when status-buffer
     ;; Run update hook
-    (hooks:run-hook (slot-value status-buffer 'update-hook) status-buffer)
+    (run-hook (slot-value status-buffer 'update-hook) status-buffer)
     ;; Update display
     (ffi-status-buffer-update status-buffer)))
 
@@ -156,7 +156,7 @@
               (format nil "~a" (title buffer)))
         ;; Update center section with URL
         (setf (slot-value status-buffer 'center-status)
-              (let ((url (quri:render-uri (slot-value buffer 'url))))
+              (let ((url (render-uri (slot-value buffer 'url))))
                 (if (> (length url) 50)
                     (format nil "...~a" (subseq url (max 0 (- (length url) 50))))
                     url)))

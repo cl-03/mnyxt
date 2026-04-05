@@ -276,26 +276,28 @@ Examples:
 
 (defun normalize-key-name (key)
   "Normalize special key names."
-  (case (char (string-upcase key) 0)
-    ((#\Return #\Enter) :ret)
-    ((#\Space) :space)
-    ((#\Tab) :tab)
-    ((#\Escape) :esc)
-    ((#\Backspace) :backspace)
-    ((#\Delete) :delete)
-    ((#\Home) :home)
-    ((#\End) :end)
-    ((#\Page-Up) :pageup)
-    ((#\Page-Down) :pagedown)
-    ((#\Up) :up)
-    ((#\Down) :down)
-    ((#\Left) :left)
-    ((#\Right) :right)
-    ((#\Insert) :insert)
-    (otherwise
-     (if (= (length key) 1)
-         (char-upcase (char key 0))
-         (string-downcase key)))))
+  (let ((upper (string-upcase key)))
+    (cond
+      ((string= upper "Return") :ret)
+      ((string= upper "Enter") :ret)
+      ((string= upper "Space") :space)
+      ((string= upper "Tab") :tab)
+      ((string= upper "Escape") :esc)
+      ((string= upper "Backspace") :backspace)
+      ((string= upper "Delete") :delete)
+      ((string= upper "Home") :home)
+      ((string= upper "End") :end)
+      ((string= upper "PageUp") :pageup)
+      ((string= upper "Page-Down") :pagedown)
+      ((string= upper "Up") :up)
+      ((string= upper "Down") :down)
+      ((string= upper "Left") :left)
+      ((string= upper "Right") :right)
+      ((string= upper "Insert") :insert)
+      (t
+       (if (= (length key) 1)
+           (char-upcase (char key 0))
+           (string-downcase key))))))
 
 ;;; ============================================================================
 ;;; Key event handling
@@ -329,7 +331,7 @@ Returns the command if found, NIL otherwise."
                      context
                      (find-input-context context))))
     (when context
-      (lookup-key context keys)))
+      (lookup-key context keys))))
 
 ;;; ============================================================================
 ;;; Default input contexts

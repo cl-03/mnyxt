@@ -10,21 +10,21 @@
 ;;; ============================================================================
 
 (defvar *user-data-dir*
-  (merge-pathnames (or (uiop:os-environment "MNYXT_DATA_DIR")
+  (merge-pathnames (or (uiop:getenv "MNYXT_DATA_DIR")
                        "mnyxt/")
                    (or (uiop:xdg-data-home)
                        (user-homedir-pathname)))
   "Directory for user data files.")
 
 (defvar *user-config-dir*
-  (merge-pathnames (or (uiop:os-environment "MNYXT_CONFIG_DIR")
+  (merge-pathnames (or (uiop:getenv "MNYXT_CONFIG_DIR")
                        "mnyxt/")
                    (or (uiop:xdg-config-home)
                        (user-homedir-pathname)))
   "Directory for user configuration files.")
 
 (defvar *user-cache-dir*
-  (merge-pathnames (or (uiop:os-environment "MNYXT_CACHE_DIR")
+  (merge-pathnames (or (uiop:getenv "MNYXT_CACHE_DIR")
                        "mnyxt/")
                    (or (uiop:xdg-cache-home)
                        (user-homedir-pathname)))
@@ -110,7 +110,6 @@ Returns NIL if the file doesn't exist."
     nil
     :documentation "Cached content of the file."))
   (:export-class-name-p t)
-  (:export-accessor-names-p t)
   (:documentation "A data file that can be loaded from and saved to disk."))
 
 (defmethod initialize-instance :after ((file data-file) &key)

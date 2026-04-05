@@ -365,9 +365,9 @@ Simple implementation supporting: tag, .class, #id"
        (write-string name stream)
        ;; Attributes
        (maphash (lambda (name value)
+                  (declare (ignore name value))
                   (format stream " ~a=\"~a\"" name
-                          (escape-html-attribute value))
-                  (declare (ignore name value)))
+                          (escape-html-attribute value)))
                 attrs)
        (if children
            (progn
@@ -528,7 +528,7 @@ This is a simple parser - for production use, use a full HTML parser."
             do (if (char= (peek) #\<)
                    (parse-element)
                    (parse-text))))
-    document))
+    document)
 
 ;;; ============================================================================
 ;;; Buffer-DOM integration

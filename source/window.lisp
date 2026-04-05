@@ -9,11 +9,9 @@
 ;;; Hook type definitions
 ;;; ============================================================================
 
-(define-hook-type window-buffer (function (window buffer))
-  "Hook acting on window and buffer.")
-
-(define-hook-type window (function (window))
-  "Hook acting on window instances.")
+(eval-when (:compile-toplevel :load-toplevel :execute)
+  (defparameter *window-buffer-hook-type* 'window-buffer)
+  (defparameter *window-hook-type* 'window))
 
 ;;; ============================================================================
 ;;; Window class
@@ -116,16 +114,6 @@
   "Return the list of all windows."
   *window-list*)
 
-(export-always 'current-window)
-(defun current-window ()
-  "Return the current window."
-  (or *current-window* (first *window-list*)))
-
-(export-always '(setf current-window))
-(defun (setf current-window) (value)
-  "Set the current window."
-  (setq *current-window* value))
-
 ;;; ============================================================================
 ;;; Window creation and deletion
 ;;; ============================================================================
@@ -136,18 +124,8 @@
   (let ((window (make-instance 'window :browser browser)))
     (push window *window-list*)
     (setf (current-window) window)
-    (hooks:run-hook (slot-value window 'window-make-hook) window)
+    (run-hook (slot-value window 'window-make-hook) window)
     window))
-
-(export-always 'delete-window)
-(defun delete-window (window)
-  "Delete WINDOW."
-  (hooks:run-hook (slot-value window 'window-delete-hook) window)
-  (setf *window-list* (remove window *window-list*))
-  (when (eq *current-window* window)
-    (setf *current-window* (first *window-list*)))
-  (ffi-window-delete window)
-  window)
 
 (export-always 'delete-current-window)
 (defun delete-current-window (&optional (window (current-window)))
@@ -162,7 +140,7 @@
 (defun ffi-window-set-buffer (window buffer &key (focus t))
   "Set WINDOW's active buffer to BUFFER.
 If FOCUS is T, also focus the buffer."
-  (hooks:run-hook (slot-value window 'window-set-buffer-hook) window buffer)
+  (run-hook (slot-value window 'window-set-buffer-hook) window buffer)
   (setf (slot-value window 'active-buffer) buffer)
   (when focus
     (setf (current-buffer) buffer))

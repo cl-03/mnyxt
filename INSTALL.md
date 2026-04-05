@@ -3,85 +3,54 @@
 ## 系统要求
 
 ### Windows 10/11 (x86_64)
-- SBCL 2.0+ (Steel Bank Common Lisp)
-- GTK3+ for Windows
-- 至少 512MB 可用内存
-- 约 100MB 磁盘空间
+- **无需额外依赖！** 已使用 SBCL 2.5.8 编译为独立可执行文件
+- 约 70MB 磁盘空间
 
-## 方法一：从源码编译（推荐）
+## 快速开始（推荐）
 
-### 1. 安装依赖
+### 使用预编译可执行文件
 
-#### 安装 SBCL
-1. 访问 https://www.sbcl.org/platforms.html
-2. 下载 Windows x86_64 安装包
-3. 运行安装程序，默认安装到 `C:\Program Files\sbcl\`
-4. 将 SBCL 添加到 PATH：
-   ```powershell
-   setx PATH "%PATH%;C:\Program Files\sbcl\bin"
+1. 直接进入 `build` 目录
+2. 双击 `mnyxt.exe` 或命令行运行：
+   ```cmd
+   build\mnyxt.exe
    ```
 
-#### 安装 GTK3+ for Windows
-1. 访问 https://github.com/tschoonj/GTK-for-Windows-Runtime-Environment-Installer
-2. 下载 GTK3 安装包
-3. 运行安装程序
+这就是全部！无需安装 SBCL、GTK 或其他依赖。
 
-#### 安装 Quicklisp
-1. 下载 https://beta.quicklisp.org/quicklisp.lisp
-2. 启动 SBCL：
-   ```powershell
-   sbcl
-   ```
-3. 在 REPL 中执行：
-   ```lisp
-   (load "quicklisp.lisp")
-   (quicklisp-quickstart:install)
-   (ql:add-to-init-file)
-   (quit)
-   ```
+---
 
-### 2. 安装系统依赖
+## 开发者模式：从源码编译
 
-启动 SBCL 并安装依赖：
-```lisp
-(ql:quickload '(alexandria serapeum closer-mop bordeaux-threads
-                  calispel quri str log local-time cl+ssl dexador
-                  jonathan hooks lparallel trivial-types fset
-                  containers symbol-designators function-designators
-                  uiop asdf spinneret clss plump lquery))
-```
+如果你需要修改源码后重新编译：
 
-### 3. 编译 mnyxt
+### 前提条件
 
-#### 方式 A：使用构建脚本
-```powershell
-# 在项目目录执行
-.\build.bat
-```
+1. **SBCL 2.0+**: https://www.sbcl.org/platform.html
+2. **Quicklisp**: https://www.quicklisp.org/
 
-#### 方式 B：手动编译
-```powershell
+### 编译步骤
+
+```cmd
+REM 1. 安装依赖库
+(ql:quickload :mnyxt)
+
+REM 2. 编译可执行文件
+build.bat
+
+REM 或手动编译
 sbcl --load build.lisp --quit
 ```
 
-### 4. 运行 mnyxt
+### 运行编译后的可执行文件
 
-编译完成后：
-```powershell
-# 直接运行
-.\mnyxt.exe
-
-# 或带参数运行
-.\mnyxt.exe --help
-.\mnyxt.exe https://example.com
+```cmd
+build\mnyxt.exe
 ```
 
-## 方法二：使用预编译包
+---
 
-### 安装步骤
-1. 下载 `mnyxt-0.1.0-windows-x86_64.zip`
-2. 解压到任意目录（如 `C:\Program Files\mnyxt\`）
-3. 双击 `mnyxt.exe` 运行
+---
 
 ## 命令行参数
 
@@ -89,81 +58,78 @@ sbcl --load build.lisp --quit
 |------|------|
 | `-h, --help` | 显示帮助信息 |
 | `-v, --version` | 显示版本信息 |
-| `-c FILE, --config FILE` | 指定配置文件 |
-| `-p NAME, --profile NAME` | 使用指定配置文件 |
-| `--headless` | 无头模式运行 |
 | `--repl` | 启动后进入 REPL |
-| `--no-config` | 不加载用户配置 |
-| `--debug` | 启用调试输出 |
+| `--headless` | 无头模式运行 |
 
-## 配置文件
+### 使用示例
 
-### 位置
-- 配置文件：`%APPDATA%\mnyxt\config.lisp`
-- 数据目录：`%LOCALAPPDATA%\mnyxt\`
-- 缓存目录：`%LOCALAPPDATA%\mnyxt\cache\`
+```cmd
+REM 启动浏览器
+mnyxt.exe
 
-### 示例配置
-```lisp
-(in-package #:mnyxt)
+REM 打开指定 URL
+mnyxt.exe https://example.com
 
-;; 设置默认搜索引擎
-(define-configuration buffer
-  ((default-search-engine "https://google.com/search?q=")))
+REM 查看帮助
+mnyxt.exe --help
 
-;; 自定义键绑定
-(define-configuration input-context
-  ((keybindings (list (cons "C-t" 'open)))))
-
-;; 设置主题
-(set-current-theme +dark-theme+)
+REM REPL 模式
+mnyxt.exe --repl
 ```
+
+---
+
+## 目录结构
+
+```
+mnyxt/
+├── build/              # 编译输出目录
+│   └── mnyxt.exe       # Windows 可执行文件 (约 66MB)
+├── source/             # 源代码 (26 个 Lisp 文件)
+├── build.lisp          # 编译脚本
+├── build.bat           # Windows 编译脚本
+├── run.bat             # Windows 运行脚本
+├── install-deps.bat    # 依赖安装脚本
+└── mnyxt.asd           # ASDF 系统定义
+```
+
+---
 
 ## 故障排除
 
-### SBCL 找不到
-确保 SBCL 已添加到 PATH：
-```powershell
-sbcl --version
+### 问题：双击 mnyxt.exe 无反应
+
+**解决**: mnyxt 目前需要在命令行中运行以查看输出：
+```cmd
+build\mnyxt.exe
 ```
 
-### GTK 错误
-确保 GTK3 运行时已正确安装：
-```powershell
-# 检查 GTK 是否可用
-pkg-config --modversion gtk+-3.0
+### 问题：运行时提示"无法启动代码"
+
+**解决**: 确保安装了 Microsoft Visual C++ Redistributable:
+https://aka.ms/vs/17/release/vc_redist.x64.exe
+
+### 问题：SBCL 编译错误
+
+**解决**: 清理 FASL 文件后重新编译：
+```cmd
+REM 删除 source 目录下的 .fasl 文件
+del /Q source\*.fasl
+build.bat
 ```
 
-### 依赖缺失
-```lisp
-;; 在 SBCL 中重新安装依赖
-(ql:quickload :mnyxt)
-```
+---
 
-## 卸载
+## 版本信息
 
-1. 删除安装目录
-2. 删除用户数据（可选）：
-   ```powershell
-   Remove-Item -Recurse -Force "$env:APPDATA\mnyxt"
-   Remove-Item -Recurse -Force "$env:LOCALAPPDATA\mnyxt"
-   ```
+- **mnyxt 版本**: 0.1.0
+- **构建日期**: 2026-04-05
+- **SBCL 版本**: 2.5.8
+- **目标平台**: Windows x86_64
+- **可执行文件大小**: 约 66MB
 
-## 开发者模式
-
-### 从 REPL 启动
-```lisp
-(ql:quickload :mnyxt)
-(in-package #:mnyxt)
-(main)
-```
-
-### 调试模式
-```powershell
-mnyxt.exe --debug --repl
-```
+---
 
 ## 更多信息
 
-- 源码：https://github.com/your-org/mnyxt
 - 问题反馈：https://github.com/your-org/mnyxt/issues

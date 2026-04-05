@@ -10,11 +10,7 @@
 ;;; ============================================================================
 
 (define-class theme ()
-  ((name
-    nil
-    :type symbol
-    :documentation "Name of the theme.")
-   (colors
+  ((colors
     (make-hash-table :test #'equal)
     :type hash-table
     :documentation "Hash table of color name to color value.")
@@ -39,80 +35,10 @@
 (export-always '*current-theme*)
 
 ;;; ============================================================================
-;;; Define theme macro
-;;; ============================================================================
-
-(export-always 'define-theme)
-(defmacro define-theme (name bindings &rest body)
-  "Define a new theme with NAME and color/font bindings.
-
-SYNTAX:
-  (define-theme +theme-name+
-    ((color-name-1 \"#hex-value\")
-     (color-name-2 \"#hex-value\")
-     ...)
-    [documentation-string])
-
-BINDINGS:
-Each binding is a list of (name value) where:
-- name is a symbol representing the color/font name
-- value is a string representing the color value (hex, rgb, etc.)
-
-Example:
-  (define-theme +default-theme+
-    ((background-color \"#ffffff\")
-     (on-background-color \"#000000\")
-     (primary-color \"#007acc\")
-     (secondary-color \"#6c757d\")
-     (error-color \"#dc3545\")
-     (warning-color \"#ffc107\")
-     (success-color \"#28a745\")
-     (info-color \"#17a2b8\")
-     (border-color \"#dee2e6\")
-     (highlight-color \"#007acc\")
-     (selection-color \"#b3d7ff\")
-     (link-color \"#007acc\")
-     (visited-link-color \"#551a8b\")
-     (font-family \"sans-serif\")
-     (font-size \"14px\")
-     (monospace-font \"monospace\"))
-    \"Default light theme.\")"
-  (let ((docstring nil)
-        (color-bindings nil)
-        (font-bindings nil))
-    ;; Check if body contains a docstring
-    (when (and body (stringp (car body)))
-      (setf docstring (pop body)))
-    ;; Separate color and font bindings
-    (dolist (binding bindings)
-      (let ((name (first binding))
-            (value (second binding)))
-        (if (and (symbolp name)
-                 (search "font" (symbol-name name) :test #'char-equal))
-            (push `(setf (gethash ,(symbol-name name)
-                                  (slot-value theme 'fonts))
-                         ,value)
-                  font-bindings)
-            (push `(setf (gethash ,(symbol-name name)
-                                  (slot-value theme 'colors))
-                         ,value)
-                  color-bindings))))
-    `(progn
-       ;; Create theme instance
-       (defparameter ,name
-         (let ((theme (make-instance 'theme :name ',name)))
-           ,@color-bindings
-           ,@font-bindings
-           theme))
-       ;; Register the theme
-       (setf (gethash ',name *theme-registry*) ,name)
-       ,@(when docstring
-           `((setf (documentation ',name 'variable) ,docstring)))
-       ',name)))
-
-;;; ============================================================================
 ;;; Theme accessors
 ;;; ============================================================================
+
+;; Note: define-theme macro is defined in configuration.lisp
 
 (export-always 'get-color)
 (defun get-color (name &optional (theme *current-theme*))
@@ -165,9 +91,9 @@ Returns NIL if the font is not found."
 ;;; ============================================================================
 
 (export-always 'register-theme)
-(defun register-theme (theme)
-  "Register THEME in the global registry."
-  (setf (gethash (slot-value theme 'name) *theme-registry*) theme)
+(defun register-theme (name theme)
+  "Register THEME in the global registry under NAME."
+  (setf (gethash name *theme-registry*) theme)
   theme)
 
 (export-always 'find-theme)
@@ -199,7 +125,7 @@ THEME can be a theme instance or a theme name symbol."
 This is a stub that will be implemented by the renderer."
   (declare (ignore theme))
   ;; In a full implementation, this would generate CSS and apply it
-  (format t "~&[THEME] Applying theme: ~a~%" (slot-value theme 'name))
+  (format t "~&[THEME] Applying theme~%")
   (format t "  Colors: ~a~%" (length (list-colors theme)))
   (format t "  Fonts: ~a~%" (length (list-fonts theme))))
 

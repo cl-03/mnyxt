@@ -28,7 +28,7 @@ BODY can contain additional configuration code.
 
 Example:
   (define-configuration browser
-    ((after-init-hook (hooks:add-hook %slot-value%
+    ((after-init-hook (add-hook %slot-value%
                         (lambda (b) (echo \"Browser initialized!\")))))
     ;; Additional configuration
     (setf *my-setting* t))"
@@ -36,22 +36,23 @@ Example:
                         (first class-or-mode)
                         class-or-mode))
         (parent-mode (when (listp class-or-mode)
-                       (second class-or-mode))))
-    `(progn
-       ;; Store slot settings
-       ,@(loop for (slot value) in slot-settings
-               collect `(setf (gethash ,(format nil "~a.~a" ',config-key slot)
-                                       *configuration*)
-                              ,value))
-       ;; Store parent mode relationship
-       ,@(when parent-mode
-           `((setf (gethash ,(format nil "~a.parent" ',config-key)
-                            *mode-configurations*)
-                   ',parent-mode)))
-       ;; Execute additional configuration body
-       ,@body
-       ;; Return configuration key for reference
-       ',config-key)))
+                       (second class-or-mode)))
+        (forms nil))
+    ;; Store slot settings
+    (loop for (slot value) in slot-settings
+          do (push `(setf (gethash ,(format nil "~a.~a" config-key slot) *configuration*) ,value)
+                   forms))
+    ;; Store parent mode relationship
+    (when parent-mode
+      (push `(setf (gethash ,(format nil "~a.parent" config-key) *mode-configurations*)
+                   ,parent-mode)
+            forms))
+    ;; Add body forms
+    (setq forms (nconc (reverse body) forms))
+    ;; Return configuration key for reference
+    (push `(quote ,config-key) forms)
+    ;; Wrap in progn
+    `(progn ,@forms)))
 
 ;;; ============================================================================
 ;;; Configuration access

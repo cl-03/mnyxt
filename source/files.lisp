@@ -70,7 +70,7 @@ Returns: Pathname or NIL if cancelled."
     :documentation "Unique identifier for the download.")
    (url
     nil
-    :type quri:uri
+    :type uri
     :documentation "URL being downloaded.")
    (destination
     nil
@@ -100,7 +100,7 @@ Returns: Pathname or NIL if cancelled."
     nil
     :type (or null timestamp)
     :documentation "Time when download completed.")
-   (error
+   (error-message
     nil
     :type (or null string)
     :documentation "Error message if failed."))
@@ -119,7 +119,7 @@ Returns: Pathname or NIL if cancelled."
   "Create a new download for URL to DESTINATION."
   (let ((download (make-instance 'download
                                  :id (incf *download-id-counter*)
-                                 :url (if (quri:uri-p url) url (quri:uri url))
+                                 :url (if (uri-p url) url (uri url))
                                  :destination destination
                                  :status :pending)))
     (push download *download-list*)
@@ -189,7 +189,7 @@ If STATUS is provided, filter by status."
 (define-class bookmark ()
   ((url
     nil
-    :type quri:uri
+    :type uri
     :documentation "Bookmarked URL.")
    (title
     ""
@@ -251,7 +251,7 @@ If STATUS is provided, filter by status."
 TAGS is an optional list of tags.
 FOLDER is an optional folder name."
   (let ((bookmark (make-instance 'bookmark
-                                 :url (if (quri:uri-p url) url (quri:uri url))
+                                 :url (if (uri-p url) url (uri url))
                                  :title title
                                  :tags tags
                                  :folder folder)))
@@ -266,10 +266,10 @@ FOLDER is an optional folder name."
 (export-always 'find-bookmark)
 (defun find-bookmark (url)
   "Find bookmark by URL."
-  (let ((url (if (quri:uri-p url) url (quri:uri url))))
+  (let ((url (if (uri-p url) url (uri url))))
     (find-if (lambda (b)
-               (string= (quri:render-uri (slot-value b 'url))
-                        (quri:render-uri url)))
+               (string= (render-uri (slot-value b 'url))
+                        (render-uri url)))
              *bookmark-list*)))
 
 (export-always 'find-bookmarks-by-tag)
@@ -366,13 +366,12 @@ If FOLDER is provided, filter by folder."
 (export-always 'list-trusted-certificates)
 (defun list-trusted-certificates ()
   "Return a list of all trusted certificates."
-  (alexandria:hash-table-values
-   (make-hash-table :test #'equal
-                    :initial-contents
-                    (loop for host being the hash-keys of *certificate-store*
-                          using (hash-value cert)
-                          when (slot-value cert 'trusted-p)
-                            collect (cons host cert)))))
+  (let ((result nil))
+    (maphash (lambda (host cert)
+               (when (slot-value cert 'trusted-p)
+                 (push cert result)))
+             *certificate-store*)
+    result))
 
 ;;; ============================================================================
 ;;; Session management
@@ -384,7 +383,7 @@ If FOLDER is provided, filter by folder."
   "Save current session (buffers, windows) to FILE."
   (let ((session-data
          (list :buffers (mapcar (lambda (b)
-                                  (list :url (quri:render-uri (slot-value b 'url))
+                                  (list :url (render-uri (slot-value b 'url))
                                         :title (slot-value b 'title)))
                                 (buffer-list))
                :windows (length (window-list))
@@ -405,9 +404,9 @@ Returns T if successful, NIL if no session file exists."
         (let ((buffers (getf data :buffers)))
           (when buffers
             (dolist (buf-data buffers)
-              (make-buffer :url (getf buf-data :url) :load-url-p nil)))))
-        (format t "~&[SESSION] Restored from ~a~%" file)
-        t))))
+              (make-buffer :url (getf buf-data :url) :load-url-p nil))))
+        (format t "~&[SESSION] Restored from ~a~%" file)))
+    t))
 
 (export-always 'clear-session)
 (defun clear-session ()
@@ -434,19 +433,18 @@ FORMAT can be :netscape (HTML), :xbel (XML), or :json."
        (format stream "<DL><p>~%")
        (dolist (bookmark *bookmark-list*)
          (format stream "    <DT><A HREF=\"~a\">~a</A>~%"
-                 (quri:render-uri (slot-value bookmark 'url))
+                 (render-uri (slot-value bookmark 'url))
                  (slot-value bookmark 'title)))
        (format stream "</DL><p>~%")))
     (:json
-     (let ((json (format nil "{\"bookmarks\": [~{~a~^,~]}]"
+     (let ((json (format nil "{\"bookmarks\": [~{~a~^,~}]}"
                          (mapcar (lambda (b)
                                    (format nil
                                            "{\"url\":\"~a\",\"title\":\"~a\"}"
-                                           (quri:render-uri (slot-value b 'url))
+                                           (render-uri (slot-value b 'url))
                                            (slot-value b 'title)))
                                  *bookmark-list*))))
-       (write-file-content file json))))
-  file)
+       (write-file-content file json)))))
 
 (export-always 'import-bookmarks)
 (defun import-bookmarks (file &key (format :netscape))

@@ -9,8 +9,8 @@
 ;;; Hook type definitions
 ;;; ============================================================================
 
-(define-hook-type browser (function (browser))
-  "Hook acting on browser instances.")
+(eval-when (:compile-toplevel :load-toplevel :execute)
+  (defparameter *browser-hook-type* 'browser))
 
 ;;; ============================================================================
 ;;; Browser class
@@ -103,15 +103,16 @@
 
 HEADLESS-P: If T, run without GUI.
 PROFILE-NAME: Name of the profile to use."
+  (declare (ignore headless-p profile-name))
   (let ((browser (make-instance 'browser)))
     ;; Set global browser instance
     (setf *browser* browser)
     ;; Initialize user directories
     (ensure-directories)
     ;; Load user configuration
-    (load-user-config browser)
+    (load-user-config)
     ;; Run initialization hook
-    (hooks:run-hook (slot-value browser 'browser-initialize-hook) browser)
+    (run-hook (slot-value browser 'browser-initialize-hook) browser)
     browser))
 
 (export-always 'quit)
@@ -120,7 +121,7 @@ PROFILE-NAME: Name of the profile to use."
 Run browser-quit-hook before exiting."
   (when browser
     ;; Run quit hook
-    (hooks:run-hook (slot-value browser 'browser-quit-hook) browser)
+    (run-hook (slot-value browser 'browser-quit-hook) browser)
     ;; Close all windows
     (dolist (window (slot-value browser 'windows))
       (delete-window window))
@@ -132,13 +133,6 @@ Run browser-quit-hook before exiting."
 ;;; ============================================================================
 ;;; User configuration loading
 ;;; ============================================================================
-
-(defun load-user-config (browser)
-  "Load user configuration file if it exists."
-  (let ((config-file *config-file*))
-    (when (file-exists-p config-file)
-      (format t "~&[CONFIG] Loading user config: ~a~%" config-file)
-      (load config-file))))
 
 ;;; ============================================================================
 ;;; Window management
@@ -153,15 +147,19 @@ If BUFFER is provided, use it as the initial buffer; otherwise create a new one.
     (let ((buffer (or buffer (make-buffer :browser browser))))
       (ffi-window-set-buffer window buffer))
     ;; Run hook
-    (hooks:run-hook (slot-value browser 'make-window-hook) browser window)
+    (run-hook (slot-value browser 'make-window-hook) browser window)
     window))
 
 (export-always 'delete-window)
 (defun delete-window (window &optional (browser *browser*))
   "Delete WINDOW from BROWSER."
   (when browser
-    (hooks:run-hook (slot-value browser 'delete-window-hook) browser window))
-  (delete-window window))
+    (run-hook (slot-value browser 'delete-window-hook) browser window))
+  (setf *window-list* (remove window *window-list*))
+  (when (eq *current-window* window)
+    (setf *current-window* (first *window-list*)))
+  (ffi-window-delete window)
+  window)
 
 (export-always 'current-window)
 (defun current-window (&optional (browser *browser*))
@@ -180,7 +178,7 @@ If BUFFER is provided, use it as the initial buffer; otherwise create a new one.
                     (load-url-p t))
   "Create a new buffer in BROWSER.
 If LOAD-URL-P is T, load the URL immediately."
-  (let ((buffer (make-instance 'buffer :url (quri:uri url))))
+  (let ((buffer (make-instance 'buffer :url (uri url))))
     ;; Add to browser's buffer list
     (push buffer (slot-value browser 'buffers))
     (push buffer *buffer-list*)
@@ -191,15 +189,18 @@ If LOAD-URL-P is T, load the URL immediately."
     (when load-url-p
       (load-url buffer url))
     ;; Run hook
-    (hooks:run-hook (slot-value browser 'make-buffer-hook) browser buffer)
+    (run-hook (slot-value browser 'make-buffer-hook) browser buffer)
     buffer))
 
 (export-always 'delete-buffer)
 (defun delete-buffer (buffer &optional (browser *browser*))
   "Delete BUFFER from BROWSER."
   (when browser
-    (hooks:run-hook (slot-value browser 'delete-buffer-hook) browser buffer))
-  (delete-buffer buffer))
+    (run-hook (slot-value browser 'delete-buffer-hook) browser buffer))
+  (setf *buffer-list* (remove buffer *buffer-list*))
+  (when (eq *current-buffer* buffer)
+    (setf *current-buffer* (first *buffer-list*)))
+  buffer)
 
 (export-always 'current-buffer)
 (defun current-buffer (&optional (browser *browser*))
@@ -232,7 +233,7 @@ BUFFER-OR-NAME can be a buffer instance, buffer name, or URL string."
                      *buffer-list*)))
     (find-if (lambda (buffer)
                (or (search name (title buffer) :test #'char-equal)
-                   (search name (quri:render-uri (url buffer)) :test #'char-equal)))
+                   (search name (render-uri (url buffer)) :test #'char-equal)))
              buffers)))
 
 (export-always 'find-buffer-by-id)

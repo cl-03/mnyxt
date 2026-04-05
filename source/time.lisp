@@ -5,12 +5,6 @@
 
 (in-package #:mnyxt)
 
-;; Dependency on local-time
-(eval-when (:compile-toplevel :load-toplevel :execute)
-  (ql:quickload '(:local-time) :silent t))
-
-(import-from #:local-time)
-
 ;;; ============================================================================
 ;;; Timestamp class
 ;;; ============================================================================
@@ -21,9 +15,9 @@
     :type integer
     :documentation "Unix timestamp (seconds since epoch).")
    (timezone
-    local-time:+utc+
-    :type timezone
-    :documentation "Timezone for display."))
+    0
+    :type integer
+    :documentation "Timezone offset in seconds from UTC."))
   (:export-class-name-p t)
   (:export-accessor-names-p t)
   (:documentation "A timestamp with timezone support."))
@@ -35,38 +29,42 @@
 (export-always 'now)
 (defun now ()
   "Return the current time as a timestamp."
-  (local-time:now))
+  (get-universal-time))
 
 (export-always 'format-timestring)
-(defun format-timestring (stream timestamp &key format)
+(defun format-timestring (stream timestamp &key (format :iso8601))
   "Format TIMESTAMP to STREAM using FORMAT.
 If FORMAT is NIL, use ISO 8601 format."
-  (local-time:format-timestring stream timestamp :format format))
+  (declare (ignore format))
+  (multiple-value-bind (second minute hour day month year)
+      (decode-universal-time timestamp 0)
+    (format stream "~4,'0d-~2,'0d-~2,'0dT~2,'0d:~2,'0d:~2,'0d"
+            year month day hour minute second)))
 
 (export-always 'unix-to-timestamp)
 (defun unix-to-timestamp (unix-time)
   "Convert UNIX-TIME (seconds since epoch) to a timestamp."
-  (local-time:unix-to-timestamp unix-time))
+  (+ unix-time 2208988800))
 
 (export-always 'timestamp-to-unix)
 (defun timestamp-to-unix (timestamp)
   "Convert TIMESTAMP to Unix time (seconds since epoch)."
-  (local-time:timestamp-to-unix timestamp))
+  (- timestamp 2208988800))
 
 (export-always 'timestamp<)
 (defun timestamp< (ts1 ts2)
   "Return T if TS1 is before TS2."
-  (local-time:timestamp< ts1 ts2))
+  (< ts1 ts2))
 
 (export-always 'timestamp>)
 (defun timestamp> (ts1 ts2)
   "Return T if TS1 is after TS2."
-  (local-time:timestamp> ts1 ts2))
+  (> ts1 ts2))
 
 (export-always 'timestamp=)
 (defun timestamp= (ts1 ts2)
   "Return T if TS1 equals TS2."
-  (local-time:timestamp= ts1 ts2))
+  (= ts1 ts2))
 
 ;;; ============================================================================
 ;;; Time constants

@@ -9,19 +9,19 @@
 ;;; Message types
 ;;; ============================================================================
 
-(defconstant +message-info+ 'info
+(defconstant +message-info+ 'message-info
   "Information message type.")
 
-(defconstant +message-warning+ 'warning
+(defconstant +message-warning+ 'message-warning
   "Warning message type.")
 
-(defconstant +message-error+ 'error
+(defconstant +message-error+ 'message-error
   "Error message type.")
 
-(defconstant +message-success+ 'success
+(defconstant +message-success+ 'message-success
   "Success message type.")
 
-(defconstant +message-debug+ 'debug
+(defconstant +message-debug+ 'message-debug
   "Debug message type.")
 
 ;;; ============================================================================
@@ -95,33 +95,33 @@ TYPE can be:
 (defun echo (format-string &rest args)
   "Display a formatted message (alias for message).
 Same as (message (apply #'format nil format-string args))."
-  (apply #'message (format nil format-string args)))
+  (message (apply #'format nil format-string args)))
 
 (export-always 'echo-info)
 (defun echo-info (format-string &rest args)
   "Display an info message."
-  (apply #'message (format nil format-string args) +message-info+))
+  (message (apply #'format nil format-string args) +message-info+))
 
 (export-always 'echo-warning)
 (defun echo-warning (format-string &rest args)
   "Display a warning message."
-  (apply #'message (format nil format-string args) +message-warning+))
+  (message (apply #'format nil format-string args) +message-warning+))
 
 (export-always 'echo-error)
 (defun echo-error (format-string &rest args)
   "Display an error message."
-  (apply #'message (format nil format-string args) +message-error+))
+  (message (apply #'format nil format-string args) +message-error+))
 
 (export-always 'echo-success)
 (defun echo-success (format-string &rest args)
   "Display a success message."
-  (apply #'message (format nil format-string args) +message-success+))
+  (message (apply #'format nil format-string args) +message-success+))
 
 (export-always 'echo-debug)
 (defun echo-debug (format-string &rest args)
   "Display a debug message (only if *headless-p* is NIL)."
   (when (not *headless-p*)
-    (apply #'message (format nil format-string args) +message-debug+)))
+    (message (apply #'format nil format-string args) +message-debug+)))
 
 ;;; ============================================================================
 ;;; Message buffer visibility

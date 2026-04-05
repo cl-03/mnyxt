@@ -237,9 +237,9 @@ If MUST-EXIST-P is T, only existing files are accepted."
   (let ((validator (lambda (input)
                      (handler-case
                          (progn
-                           (quri:uri input)
+                           (uri input)
                            t)
-                       (error () nil))))))
+                       (error () nil)))))
     (prompt prompt-text
             :initial-value initial-value
             :validator validator

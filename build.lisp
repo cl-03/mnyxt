@@ -22,8 +22,7 @@
     (asdf:load-system :mnyxt)
   (error (e)
     (format t "~&[ERROR] Failed to load mnyxt: ~a~%" e)
-    (format t "~&Please ensure all dependencies are installed:~%")
-    (format t "  run: install-deps.bat~%")
+    (format t "~&Please ensure all dependencies are installed~%")
     (finish-output)
     (sb-ext:quit :unix-status 1)))
 
@@ -38,8 +37,7 @@
   ;; Use save-lisp-and-die to create standalone executable
   (sb-ext:save-lisp-and-die
    (namestring (merge-pathnames "mnyxt.exe" output-dir))
-   :toplevel #'(lambda ()
-                 (mnyxt:main))
+   :toplevel #'mnyxt:main
    :executable t
    :save-runtime-options t)
 
