@@ -16,59 +16,84 @@
 ;;; Browser class
 ;;; ============================================================================
 
-(define-class browser ()
+(defclass browser ()
   ((windows
-    nil
-    :type (list-of window)
+    :initarg :windows
+    :initform nil
+    :accessor windows
+    :type list
     :documentation "List of all windows.")
    (buffers
-    nil
-    :type (list-of buffer)
+    :initarg :buffers
+    :initform nil
+    :accessor buffers
+    :type list
     :documentation "List of all buffers.")
    (last-active-window
-    nil
+    :initarg :last-active-window
+    :initform nil
+    :accessor last-active-window
     :type (or null window)
     :documentation "The last active window.")
    (last-active-buffer
-    nil
+    :initarg :last-active-buffer
+    :initform nil
+    :accessor last-active-buffer
     :type (or null buffer)
     :documentation "The last active buffer.")
    (proxy-settings
-    (make-hash-table)
+    :initarg :proxy-settings
+    :initform (make-hash-table)
+    :accessor proxy-settings
     :type hash-table
     :documentation "Proxy configuration settings.")
    (resource-hooks
-    (make-instance 'hook-resource)
+    :initarg :resource-hooks
+    :initform (make-instance 'hook-resource)
+    :accessor resource-hooks
     :type hook
     :documentation "Hooks for resource loading.")
    (browser-initialize-hook
-    (make-instance 'hook-browser)
+    :initarg :browser-initialize-hook
+    :initform (make-instance 'hook-browser)
+    :accessor browser-initialize-hook
     :type hook
     :documentation "Hook run after browser initialization.")
    (browser-quit-hook
-    (make-instance 'hook-browser)
+    :initarg :browser-quit-hook
+    :initform (make-instance 'hook-browser)
+    :accessor browser-quit-hook
     :type hook
     :documentation "Hook run before browser quits.")
    (make-window-hook
-    (make-instance 'hook-browser)
+    :initarg :make-window-hook
+    :initform (make-instance 'hook-browser)
+    :accessor make-window-hook
     :type hook
     :documentation "Hook run when making a new window.")
    (delete-window-hook
-    (make-instance 'hook-browser)
+    :initarg :delete-window-hook
+    :initform (make-instance 'hook-browser)
+    :accessor delete-window-hook
     :type hook
     :documentation "Hook run when deleting a window.")
    (make-buffer-hook
-    (make-instance 'hook-browser)
+    :initarg :make-buffer-hook
+    :initform (make-instance 'hook-browser)
+    :accessor make-buffer-hook
     :type hook
     :documentation "Hook run when making a new buffer.")
    (delete-buffer-hook
-    (make-instance 'hook-browser)
+    :initarg :delete-buffer-hook
+    :initform (make-instance 'hook-browser)
+    :accessor delete-buffer-hook
     :type hook
     :documentation "Hook run when deleting a buffer."))
-  (:export-class-name-p t)
-  (:export-accessor-names-p t)
-  (:metaclass standard-class)
   (:documentation "The browser object managing windows and buffers."))
+
+;; Export class name
+(eval-when (:compile-toplevel :load-toplevel :execute)
+  (export 'browser))
 
 ;;; ============================================================================
 ;;; Global browser instance
@@ -160,12 +185,6 @@ If BUFFER is provided, use it as the initial buffer; otherwise create a new one.
     (setf *current-window* (first *window-list*)))
   (ffi-window-delete window)
   window)
-
-(export-always 'current-window)
-(defun current-window (&optional (browser *browser*))
-  "Return the current window."
-  (declare (ignore browser))
-  *current-window*)
 
 ;;; ============================================================================
 ;;; Buffer management

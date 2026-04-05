@@ -1,0 +1,132 @@
+;;;; mnyxt 用户配置文件示例
+;;;; SPDX-License-Identifier: BSD-3-Clause
+
+;; 这个文件是 mnyxt 浏览器的用户配置文件示例
+;; 默认情况下，mnyxt 会在以下位置加载配置文件：
+;;   - Windows: %USERPROFILE%/AppData/Local/mnyxt/config.lisp
+;;   - Linux: ~/.config/mnyxt/config.lisp
+;;   - macOS: ~/Library/Application Support/mnyxt/config.lisp
+
+;; ============================================================================
+;; 基础配置
+;; ============================================================================
+
+;; 配置浏览器默认设置
+(define-configuration browser
+  ((default-homepage "https://www.google.com")
+   (default-zoom 1.0)
+   (enable-history t)
+   (enable-cookies t)
+   (enable-javascript t)
+   (enable-images t)
+   (search-engine "duckduckgo")))
+
+;; 配置缓冲区设置
+(define-configuration buffer
+  ((zoom 1.0)
+   (default-font-size 16)
+   (enable-caret-navigation nil)))
+
+;; 配置窗口设置
+(define-configuration window
+  ((default-width 1280)
+   (default-height 800)
+   (show-status-bar t)
+   (show-mode-indicator t)))
+
+;; ============================================================================
+;; 主题配置
+;; ============================================================================
+
+;; 使用暗色主题
+;; (set-current-theme +dark-theme+)
+
+;; 使用简约主题
+;; (set-current-theme +minimal-theme+)
+
+;; 使用默认主题
+(set-current-theme +default-theme+)
+
+;; ============================================================================
+;; 自定义键绑定
+;; ============================================================================
+
+;; 为正常模式添加自定义键绑定
+;; (define-key (find-input-context 'normal) "C-t" 'open)
+;; (define-key (find-input-context 'normal) "C-w" 'close-buffer)
+;; (define-key (find-input-context 'normal) "C-r" 'history-backwards)
+;; (define-key (find-input-context 'normal) "C-f" 'history-forwards)
+
+;; 为 Emacs 风格键绑定
+;; (define-key (find-input-context 'normal) "C-x C-c" 'quit)
+;; (define-key (find-input-context 'normal) "C-x k" 'close-buffer)
+;; (define-key (find-input-context 'normal) "C-x b" 'switch-to-buffer)
+
+;; ============================================================================
+;; 模式配置
+;; ============================================================================
+
+;; 启用暗色模式
+;; (define-key (find-input-context 'normal) "M-d" '(lambda () (toggle-mode 'dark-mode (current-buffer))))
+
+;; 启用无图片模式
+;; (define-key (find-input-context 'normal) "M-i" '(lambda () (toggle-mode 'no-images-mode (current-buffer))))
+
+;; 启用禅模式
+;; (define-key (find-input-context 'normal) "M-z" '(lambda () (toggle-mode 'zen-mode (current-buffer))))
+
+;; ============================================================================
+;; 自定义命令
+;; ============================================================================
+
+;; 定义一个快速访问 Google 的命令
+;; (define-command open-google ()
+;;   "Open Google in current buffer."
+;;   (load-url (current-buffer) "https://www.google.com"))
+
+;; 定义一个快速访问 GitHub 的命令
+;; (define-command open-github ()
+;;   "Open GitHub in current buffer."
+;;   (load-url (current-buffer) "https://github.com"))
+
+;; ============================================================================
+;; 启动时自动执行
+;; ============================================================================
+
+;; 在启动时自动打开特定页面
+;; (add-hook 'browser-make-hook
+;;           (lambda (browser)
+;;             (make-buffer :url "https://www.google.com" :browser browser)))
+
+;; ============================================================================
+;; 搜索引擎配置
+;; ============================================================================
+
+;; 添加自定义搜索引擎
+;; (defun search-duckduckgo (query)
+;;   "Search DuckDuckGo."
+;;   (load-url (current-buffer)
+;;             (format nil "https://duckduckgo.com/?q=~a" (quri:url-encode query))))
+
+;; (defun search-google (query)
+;;   "Search Google."
+;;   (load-url (current-buffer)
+;;             (format nil "https://www.google.com/search?q=~a" (quri:url-encode query))))
+
+;; (defun search-bing (query)
+;;   "Search Bing."
+;;   (load-url (current-buffer)
+;;             (format nil "https://www.bing.com/search?q=~a" (quri:url-encode query))))
+
+;; ============================================================================
+;; 其他配置
+;; ============================================================================
+
+;; 设置下载目录
+;; (set-config 'auto-download-path "~/Downloads/")
+
+;; 启用调试模式
+;; (set-config 'debug-mode nil)
+
+;; 设置历史记录大小
+;; (set-config 'history-max-size 1000)

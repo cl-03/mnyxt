@@ -9,34 +9,48 @@
 ;;; Status buffer class
 ;;; ============================================================================
 
-(define-class status-buffer ()
+(defclass status-buffer ()
   ((window
-    nil
+    :initarg :window
+    :initform nil
+    :accessor window
     :type (or null window)
     :documentation "The window this status bar belongs to.")
    (left-status
-    ""
+    :initarg :left-status
+    :initform ""
+    :accessor left-status
     :type string
     :documentation "Left-aligned status text.")
    (center-status
-    ""
+    :initarg :center-status
+    :initform ""
+    :accessor center-status
     :type string
     :documentation "Center-aligned status text.")
    (right-status
-    ""
+    :initarg :right-status
+    :initform ""
+    :accessor right-status
     :type string
     :documentation "Right-aligned status text.")
    (visible-p
-    t
+    :initarg :visible-p
+    :initform t
+    :accessor visible-p
     :type boolean
     :documentation "Whether the status bar is visible.")
    (update-hook
-    (make-instance 'hook-buffer)
+    :initarg :update-hook
+    :initform (make-instance 'hook-buffer)
+    :accessor update-hook
     :type hook
     :documentation "Hook run when status bar updates."))
-  (:export-class-name-p t)
-  (:export-accessor-names-p t)
   (:documentation "The status bar for displaying buffer/window state."))
+
+;; Export class name
+(eval-when (:compile-toplevel :load-toplevel :execute)
+  (export 'status-buffer))
 
 ;;; ============================================================================
 ;;; Status buffer initialization

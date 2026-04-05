@@ -10,40 +10,52 @@
 ;;; ============================================================================
 
 ;;; Hook class
-(define-class hook ()
+(defclass hook ()
   ((name
-    nil
+    :initarg :name
+    :initform nil
+    :accessor name
     :type (or symbol null)
     :documentation "Name of the hook.")
    (handlers
-    nil
+    :initarg :handlers
+    :initform nil
+    :accessor handlers
     :type list
     :documentation "List of handlers in this hook.")
    (hook-documentation
-    nil
+    :initarg :hook-documentation
+    :initform nil
+    :accessor hook-documentation
     :type (or string null)
     :documentation "Documentation string for the hook."))
-  (:export-class-name-p t)
-  (:export-accessor-names-p t)
   (:documentation "A hook that can have multiple handlers attached."))
 
 ;;; Handler class
-(define-class handler ()
+(defclass handler ()
   ((fn
-    nil
+    :initarg :fn
+    :initform nil
+    :accessor fn
     :type (or function null)
     :documentation "The handler function.")
    (name
-    nil
+    :initarg :name
+    :initform nil
+    :accessor handler-name
     :type (or symbol null)
     :documentation "Name of the handler for identification.")
    (enabled-p
-    t
+    :initarg :enabled-p
+    :initform t
+    :accessor enabled-p
     :type boolean
     :documentation "Whether the handler is enabled."))
-  (:export-class-name-p t)
-  (:export-accessor-names-p t)
   (:documentation "A hook handler with name and enabled state."))
+
+;; Export class names
+(eval-when (:compile-toplevel :load-toplevel :execute)
+  (export '(hook handler)))
 
 ;;; Hook type definition macro
 (export-always 'define-hook-type)
@@ -101,9 +113,8 @@ Returns the results from all handlers."
   (dolist (handler (slot-value hook 'handlers))
     (when (and (slot-value handler 'enabled-p)
                (slot-value handler 'fn))
-      (let ((result (apply (slot-value handler 'fn) args)))
-        (unless result
-          (return-from run-hook-until-failure nil)))))
+      (unless (apply (slot-value handler 'fn) args)
+        (return-from run-hook-until-failure nil))))
   t)
 
 ;;; Run hook until success
@@ -165,3 +176,53 @@ Returns the results from all handlers."
 (defun make-hook (&key name hook-documentation)
   "Create a new hook instance."
   (make-instance 'hook :name name :hook-documentation hook-documentation))
+
+;;; ============================================================================
+;;; Specialized hook types for different subsystems
+;;; These are all subclasses of hook for type-specific behavior
+;;; ============================================================================
+
+;; Hook types for browser operations
+(defclass hook-browser (hook)
+  ()
+  (:documentation "Hook type for browser-level events."))
+
+;; Hook types for window operations
+(defclass hook-window (hook)
+  ()
+  (:documentation "Hook type for window-level events."))
+
+;; Hook type for window-buffer operations
+(defclass hook-window-buffer (hook)
+  ()
+  (:documentation "Hook type for window-buffer events."))
+
+;; Hook types for buffer operations
+(defclass hook-buffer (hook)
+  ()
+  (:documentation "Hook type for buffer-level events."))
+
+;; Hook type for resource loading
+(defclass hook-resource (hook)
+  ()
+  (:documentation "Hook type for resource loading events."))
+
+;; Hook type for keymaps-buffer events
+(defclass hook-keymaps-buffer (hook)
+  ()
+  (:documentation "Hook type for keymaps-buffer events."))
+
+;; Hook type for url->url events
+(defclass hook-url->url (hook)
+  ()
+  (:documentation "Hook type for url->url events."))
+
+;; Hook type for prompt-buffer events
+(defclass hook-prompt-buffer (hook)
+  ()
+  (:documentation "Hook type for prompt-buffer events."))
+
+;; Export class names
+(eval-when (:compile-toplevel :load-toplevel :execute)
+  (export '(hook-browser hook-window hook-window-buffer hook-buffer
+         hook-resource hook-keymaps-buffer hook-url->url hook-prompt-buffer)))

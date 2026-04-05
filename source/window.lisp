@@ -17,54 +17,77 @@
 ;;; Window class
 ;;; ============================================================================
 
-(define-class window ()
+(defclass window ()
   ((id
-    0
+    :initarg :id
+    :initform 0
+    :accessor id
     :type unsigned-byte
     :documentation "Unique identifier for a window.")
    (active-buffer
-    nil
+    :initarg :active-buffer
+    :initform nil
+    :accessor active-buffer
     :type (or null buffer)
     :documentation "The current buffer of the window.")
    (active-prompt-buffers
-    nil
-    :type (list-of prompt-buffer)
+    :initarg :active-prompt-buffers
+    :initform nil
+    :accessor active-prompt-buffers
+    :type list
     :documentation "Stack of active prompt buffers.")
    (prompt-buffer-ready-channel
-    nil
+    :initarg :prompt-buffer-ready-channel
+    :initform nil
+    :accessor prompt-buffer-ready-channel
     :documentation "Channel for waiting on prompt buffer availability.")
    (fullscreen-p
-    nil
+    :initarg :fullscreen-p
+    :initform nil
+    :accessor fullscreen-p
     :type boolean
     :documentation "Whether the window is in fullscreen mode.")
    (maximized-p
-    nil
+    :initarg :maximized-p
+    :initform nil
+    :accessor maximized-p
     :type boolean
     :documentation "Whether the window is maximized.")
    (status-buffer
-    nil
+    :initarg :status-buffer
+    :initform nil
+    :accessor status-buffer
     :type (or null status-buffer)
     :documentation "The status buffer for this window.")
    (message-buffer
-    nil
+    :initarg :message-buffer
+    :initform nil
+    :accessor message-buffer
     :type (or null message-buffer)
     :documentation "The message buffer for this window.")
    (window-make-hook
-    (make-instance 'hook-window)
+    :initarg :window-make-hook
+    :initform (make-instance 'hook-window)
+    :accessor window-make-hook
     :type hook
     :documentation "Hook run after window creation.")
    (window-set-buffer-hook
-    (make-instance 'hook-window-buffer)
+    :initarg :window-set-buffer-hook
+    :initform (make-instance 'hook-window-buffer)
+    :accessor window-set-buffer-hook
     :type hook
     :documentation "Hook run before setting buffer.")
    (window-delete-hook
-    (make-instance 'hook-window)
+    :initarg :window-delete-hook
+    :initform (make-instance 'hook-window)
+    :accessor window-delete-hook
     :type hook
     :documentation "Hook run after window deletion."))
-  (:export-class-name-p t)
-  (:export-accessor-names-p t)
-  (:metaclass standard-class)
   (:documentation "A window is a view where buffers are displayed."))
+
+;; Export class name
+(eval-when (:compile-toplevel :load-toplevel :execute)
+  (export 'window))
 
 ;;; ============================================================================
 ;;; Window ID generation

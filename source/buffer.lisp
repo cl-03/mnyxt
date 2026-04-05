@@ -18,57 +18,80 @@
 ;;; Buffer class
 ;;; ============================================================================
 
-(define-class buffer ()
+(defclass buffer ()
   ((id
-    0
+    :initarg :id
+    :initform 0
+    :accessor id
     :type unsigned-byte
     :documentation "Unique identifier for a buffer.")
    (url
-    (uri "")
+    :initarg :url
+    :initform (uri "")
+    :accessor url
     :type uri
     :documentation "Current URL of the buffer.")
    (title
-    ""
+    :initarg :title
+    :initform ""
+    :accessor title
     :type string
     :documentation "Title of the buffer.")
    (loading-p
-    nil
+    :initarg :loading-p
+    :initform nil
+    :accessor loading-p
     :type boolean
     :documentation "Whether the buffer is currently loading.")
    (last-access
-    (now)
+    :initarg :last-access
+    :initform (now)
+    :accessor last-access
     :type timestamp
     :documentation "Timestamp when the buffer was last accessed.")
    (zoom
-    100
+    :initarg :zoom
+    :initform 100
+    :accessor zoom
     :type integer
     :documentation "Zoom level as a percentage.")
    (history
-    (make-array 100 :fill-pointer 0 :adjustable t)
+    :initarg :history
+    :initform (make-array 100 :fill-pointer 0 :adjustable t)
+    :accessor history
     :type vector
     :documentation "Navigation history.")
    (history-index
-    -1
+    :initarg :history-index
+    :initform -1
+    :accessor history-index
     :type integer
     :documentation "Current position in history.")
    (modes
-    nil
-    :type (list-of mode)
+    :initarg :modes
+    :initform nil
+    :accessor modes
+    :type list
     :documentation "List of mode instances.")
    (default-modes
-    '(base-mode)
-    :type (list-of symbol)
+    :initarg :default-modes
+    :initform '(base-mode)
+    :accessor default-modes
+    :type list
     :documentation "Default modes to instantiate on buffer creation.")
    (buffer-delete-hook
-    (make-instance 'hook-buffer)
+    :initarg :buffer-delete-hook
+    :initform (make-instance 'hook-buffer)
+    :accessor buffer-delete-hook
     :type hook
     :documentation "Hook run before buffer deletion."))
-  (:export-class-name-p t)
-  (:export-accessor-names-p t)
-  (:metaclass standard-class)
   (:documentation "A buffer is the fundamental unit of displayed content.
 Buffers result from the computations of a web renderer, which generates a visual
 representation of HTML documents."))
+
+;; Export class name
+(eval-when (:compile-toplevel :load-toplevel :execute)
+  (export 'buffer))
 
 ;;; ============================================================================
 ;;; Buffer ID generation

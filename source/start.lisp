@@ -37,11 +37,12 @@
 ;;; Version information
 ;;; ============================================================================
 
-(defconstant +mnyxt-version+ "0.1.0"
-  "Version of mnyxt.")
+(eval-when (:compile-toplevel :load-toplevel :execute)
+  (defparameter +mnyxt-version+ "0.1.0"
+    "Version of mnyxt.")
 
-(defconstant +mnyxt-name+ "mnyxt"
-  "Name of the application.")
+  (defparameter +mnyxt-name+ "mnyxt"
+    "Name of the application."))
 
 (export-always 'version-string)
 (defun version-string ()
@@ -214,9 +215,14 @@ CONFIG-FILE: Path to config file, or :NONE to skip loading config."
 ;;; ============================================================================
 
 (export-always 'main)
-(defun main (&optional (args (cdr (uiop:command-line-arguments))))
+(defun main (&optional args)
   "Main entry point for mnyxt.
 ARGS is the command line arguments (excluding program name)."
+  ;; Get command line arguments - use sb-ext:*posix-argv* if args not provided
+  (when (null args)
+    (setf args (if (boundp 'sb-ext:*posix-argv*)
+                   (cdr sb-ext:*posix-argv*)
+                   (cdr (uiop:command-line-arguments)))))
   ;; Parse command line
   (parse-command-line args)
   ;; Show help/version if requested
@@ -300,15 +306,31 @@ All Lisp expressions are also accepted.
 (export-always 'start-event-loop)
 (defun start-event-loop (&optional (browser *browser*))
   "Start the main event loop.
-In a full implementation, this would integrate with GTK's main loop."
+On Windows, this will try to show a GUI window."
   (setf *event-loop-running* t)
-  (format t "~&[MNYXT] Starting event loop...~%")
-  ;; Stub implementation
-  ;; In full implementation, this would call gtk:main
-  (loop while *event-loop-running*
-        do
-        (sleep 0.1)
-        (process-events browser)))
+
+  ;; Check if headless mode
+  (when *headless-p*
+    (format t "~&[MNYXT] Running in headless mode...~%")
+    (loop while *event-loop-running*
+          do
+          (sleep 0.1)
+          (process-events browser))
+    (return-from start-event-loop))
+
+  ;; Check if we're on Windows (software-type returns "Win32" string)
+  (if (search "Win" (software-type) :test #'char-equal)
+      ;; Windows: try to show GUI
+      (progn
+        (format t "~&[MNYXT] Windows detected, starting GUI...~%")
+        (start-gui-event-loop browser))
+      ;; Non-Windows: use console mode
+      (progn
+        (format t "~&[MNYXT] Starting event loop...~%")
+        (loop while *event-loop-running*
+              do
+              (sleep 0.1)
+              (process-events browser)))))
 
 (export-always 'stop-event-loop)
 (defun stop-event-loop ()

@@ -9,43 +9,61 @@
 ;;; Mode class
 ;;; ============================================================================
 
-(define-class mode ()
+(defclass mode ()
   ((name
-    nil
+    :initarg :name
+    :initform nil
+    :accessor name
     :type (or symbol null)
     :documentation "Name of the mode.")
    (glyph
-    nil
+    :initarg :glyph
+    :initform nil
+    :accessor glyph
     :type (or string null)
     :documentation "Short string displayed in the status bar for this mode.")
    (visible-in-status-p
-    t
+    :initarg :visible-in-status-p
+    :initform t
+    :accessor visible-in-status-p
     :type boolean
     :documentation "Whether this mode is shown in the status bar.")
    (buffer
-    nil
+    :initarg :buffer
+    :initform nil
+    :accessor buffer
     :type (or null buffer)
     :documentation "The buffer this mode is attached to.")
    (enabled-p
-    nil
+    :initarg :enabled-p
+    :initform nil
+    :accessor enabled-p
     :type boolean
     :documentation "Whether the mode is enabled.")
    (enable-hook
-    (make-instance 'handler)
-    :type handler
+    :initarg :enable-hook
+    :initform (make-instance 'hook)
+    :accessor enable-hook
+    :type hook
     :documentation "Hook run when enabling the mode.")
    (disable-hook
-    (make-instance 'handler)
-    :type handler
+    :initarg :disable-hook
+    :initform (make-instance 'hook)
+    :accessor disable-hook
+    :type hook
     :documentation "Hook run when disabling the mode.")
    (keyscheme-map
-    nil
+    :initarg :keyscheme-map
+    :initform nil
+    :accessor keyscheme-map
     :type (or null hash-table)
     :documentation "Key scheme map for this mode."))
-  (:export-class-name-p t)
-  (:export-accessor-names-p t)
   (:documentation "A mode that can be enabled/disabled on buffers.
 Modes are the primary way to extend mnyxt's behavior."))
+
+;; Export class name
+(eval-when (:compile-toplevel :load-toplevel :execute)
+  (export 'mode))
 
 ;;; ============================================================================
 ;;; Mode methods

@@ -309,18 +309,37 @@ Examples:
 (defvar *key-queue-timeout* 1.0
   "Timeout in seconds for multi-key sequences.")
 
+(defvar *key-queue-timer* nil
+  "Timer for key queue timeout.")
+
 (export-always 'handle-key-event)
 (defun handle-key-event (key-event &optional (context *current-input-context*))
   "Handle a key event.
-KEY-EVENT is a list of (key . modifiers).
+KEY-EVENT is a list of (key . modifiers) or a key string.
 Returns T if the key was handled, NIL otherwise."
-  (declare (ignore key-event context))
-  ;; Stub implementation - full implementation would:
-  ;; 1. Add key to queue
-  ;; 2. Check for matching keybindings
-  ;; 3. Execute command if found
-  ;; 4. Handle key scheme switching
-  t)
+  ;; Add key to queue
+  (push key-event *key-queue*)
+
+  ;; Cancel existing timer
+  (when *key-queue-timer*
+    (ignore-errors (bordeaux-threads:destroy-thread *key-queue-timer*)))
+
+  ;; Set up timeout to clear queue
+  (setf *key-queue-timer*
+        (run-thread
+         (lambda ()
+           (sleep *key-queue-timeout*)
+           (setf *key-queue* nil))))
+
+  ;; Try to find matching binding
+  (let* ((key-seq (format nil "~{~a~^ ~}" (reverse *key-queue*)))
+         (command (handle-key-sequence key-seq context)))
+    (when command
+      ;; Clear queue on successful match
+      (setf *key-queue* nil)
+      ;; Execute command
+      (execute-command command)
+      t)))
 
 (export-always 'handle-key-sequence)
 (defun handle-key-sequence (keys &optional (context *current-input-context*))
@@ -331,7 +350,69 @@ Returns the command if found, NIL otherwise."
                      context
                      (find-input-context context))))
     (when context
-      (lookup-key context keys))))
+      ;; First try exact match
+      (let ((cmd (lookup-key context keys)))
+        (if cmd
+            cmd
+            ;; Try with inheritance from parent
+            (let ((parent (slot-value context 'parent)))
+              (if parent
+                  (lookup-key (find-input-context parent) keys)
+                  nil)))))))
+
+(export-always 'handle-keyscheme-key-event)
+(defun handle-keyscheme-key-event (key-event &optional (keyscheme *current-keyscheme*))
+  "Handle a key event using keyscheme.
+KEY-EVENT is a key string like \"C-g\".
+Returns T if the key was handled, NIL otherwise."
+  (let ((keyscheme (if (keyscheme-p keyscheme)
+                       keyscheme
+                       (find-keyscheme keyscheme))))
+    (when keyscheme
+      (let ((command (lookup-key keyscheme key-event)))
+        (when command
+          (execute-command command)
+          t)))))
+
+(export-always 'handle-global-key)
+(defun handle-global-key (key-event)
+  "Handle a global key event that works in all contexts.
+These keys are always active regardless of current mode."
+  (let ((global-context (find-input-context 'global)))
+    (when global-context
+      (let ((command (lookup-key global-context key-event)))
+        (when command
+          (execute-command command)
+          t)))))
+
+(export-always 'read-key-sequence)
+(defun read-key-sequence (&optional (timeout *key-queue-timeout*))
+  "Read a key sequence from standard input with timeout.
+Returns the key sequence as a string, or NIL on timeout."
+  (let ((keys nil)
+        (start-time (get-universal-time)))
+    (loop
+      (when (and timeout
+                 (> (- (get-universal-time) start-time) timeout))
+        (return nil))
+      (when (listen *standard-input*)
+        (let ((char (read-char *standard-input*)))
+          (push char keys)
+          ;; Check for complete sequence
+          (when (or (char= char #\Newline)
+                    (char= char #\Return))
+            (return (coerce (nreverse keys) 'string)))))
+      (sleep 0.01))))
+
+(export-always 'prompt-for-keys)
+(defun prompt-for-keys (prompt-string)
+  "Prompt user for a key sequence."
+  (format t "~a: " prompt-string)
+  (finish-output)
+  (let ((key-seq (read-key-sequence)))
+    (when key-seq
+      (format t "~a~%" key-seq)
+      key-seq)))
 
 ;;; ============================================================================
 ;;; Default input contexts

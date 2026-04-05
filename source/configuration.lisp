@@ -193,3 +193,162 @@ Example:
    (on-success-color "#ffffff")
    (font-family "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif")
    (monospace-font-family "'SF Mono', Monaco, 'Cascadia Code', 'Roboto Mono', Consolas, monospace")))
+
+(define-theme +minimal-theme+
+  ((background-color "#ffffff")
+   (on-background-color "#333333")
+   (background-color- "#f5f5f5")
+   (primary-color "#333333")
+   (primary-color+ "#000000")
+   (on-primary-color "#ffffff")
+   (secondary-color "#999999")
+   (secondary-color+ "#777777")
+   (on-secondary-color "#ffffff")
+   (font-family "system-ui, sans-serif")
+   (monospace-font-family "monospace")))
+
+;;; ============================================================================
+;;; Default configurations
+;;; ============================================================================
+
+(define-configuration browser
+  ((default-zoom 1.0)
+   (default-homepage "https://www.google.com")
+   (enable-history t)
+   (enable-cookies t)
+   (enable-javascript t)
+   (enable-images t)
+   (auto-download-path "~/Downloads/")
+   (search-engine "duckduckgo")))
+
+(define-configuration buffer
+  ((zoom 1.0)
+   (auto-reload-interval nil)
+   (default-font-size 16)
+   (enable-caret-navigation nil)))
+
+(define-configuration window
+  ((default-width 1024)
+   (default-height 768)
+   (show-status-bar t)
+   (show-mode-indicator t)))
+
+;;; ============================================================================
+;;; Configuration helpers
+;;; ============================================================================
+
+(export-always 'config)
+(defun config (key &optional (default nil))
+  "Get configuration value for KEY.
+Returns DEFAULT if key is not found."
+  (gethash key *configuration* default))
+
+(export-always 'set-config)
+(defun set-config (key value)
+  "Set configuration value for KEY."
+  (setf (gethash key *configuration*) value))
+
+(export-always 'reset-config)
+(defun reset-config (key)
+  "Reset configuration value for KEY to default."
+  (remhash key *configuration*))
+
+(export-always 'list-config)
+(defun list-config ()
+  "List all configuration settings."
+  (let ((configs nil))
+    (maphash (lambda (key value)
+               (push (cons key value) configs))
+             *configuration*)
+    configs))
+
+(export-always 'describe-config)
+(defun describe-config ()
+  "Display all configuration settings."
+  (format t "~&Current Configuration:~%")
+  (format t "====================~%")
+  (maphash (lambda (key value)
+             (format t "  ~30a = ~a~%" key value))
+           *configuration*)
+  (finish-output))
+
+;;; ============================================================================
+;;; User configuration file utilities
+;;; ============================================================================
+
+(export-always 'locate-config-file)
+(defun locate-config-file (&key (config-name "config.lisp"))
+  "Locate or create user configuration file.
+Returns the path to the config file."
+  (let ((config-dir (or *config-dir*
+                        (merge-pathnames "mnyxt/" (user-homedir-pathname)))))
+    (ensure-directories-exist config-dir)
+    (merge-pathnames config-name config-dir)))
+
+(export-always 'ensure-config-file)
+(defun ensure-config-file (&key (config-name "config.lisp"))
+  "Ensure user configuration file exists, create if not.
+Returns the path to the config file."
+  (let ((config-file (locate-config-file :config-name config-name)))
+    (unless (probe-file config-file)
+      (with-open-file (stream config-file :direction :output :if-does-not-exist :create)
+        (format stream ";;;; mnyxt user configuration file~%")
+        (format stream ";;;; SPDX-License-Identifier: BSD-3-Clause~%~%")
+        (format stream ";; Example configuration:~%")
+        (format stream ";; (define-configuration browser~%")
+        (format stream ";;   ((default-homepage \"https://www.google.com\")~%")
+        (format stream ";;    (enable-javascript t)))~%"))
+      (echo-info "Created default config file: ~a" config-file))
+    config-file))
+
+(export-always 'edit-config)
+(defun edit-config ()
+  "Open configuration file for editing."
+  (let ((config-file (ensure-config-file)))
+    (echo-info "Config file: ~a" config-file)
+    ;; In full implementation: open in external editor
+    (format t "~&Edit config file: ~a~%" config-file)
+    config-file))
+
+;;; ============================================================================
+;;; Quick configuration presets
+;;; ============================================================================
+
+(export-always 'load-preset)
+(defun load-preset (preset-name)
+  "Load a configuration preset.
+Available presets: minimal, dark, power-user"
+  (case (intern (string-upcase preset-name))
+    (MINIMAL
+     (set-current-theme '+minimal-theme+)
+     (echo-info "Loaded minimal preset"))
+    (DARK
+     (set-current-theme '+dark-theme+)
+     (echo-info "Loaded dark preset"))
+    (POWER-USER
+     ;; Enable all advanced features
+     (set-config 'enable-history t)
+     (set-config 'enable-cookies t)
+     (set-config 'enable-javascript t)
+     (echo-info "Loaded power-user preset"))
+    (otherwise
+     (echo-error "Unknown preset: ~a" preset-name))))
+
+(export-always 'list-presets)
+(defun list-presets ()
+  "List available configuration presets."
+  (echo-info "Available presets: minimal, dark, power-user"))
+
+;;; ============================================================================
+;;; Current theme management
+;;; ============================================================================
+
+(defvar *current-theme* +default-theme+
+  "Currently active theme.")
+
+(export-always 'set-current-theme)
+(defun set-current-theme (theme)
+  "Set the current theme."
+  (let ((resolved-theme (if (symbolp theme) (symbol-value theme) theme)))
+    (setf *current-theme* resolved-theme)
+    (echo-info "Theme set to ~a" (if (symbolp theme) theme "custom"))))

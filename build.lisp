@@ -10,13 +10,17 @@
   (when (probe-file ql-setup)
     (load ql-setup)))
 
-;; Load ASDF system registry
+;; Clear and set up ASDF source registry
+(asdf::clear-source-registry)
 (asdf:initialize-source-registry
- '(:source-registry
-   (:tree #p"D:/LISP/mnyxt/")
+ `(:source-registry
+   (:tree ,(pathname "D:/LISP/mnyxt/"))
    :inherit-configuration))
 
-;; Load the system
+;; Force ASDF to rescan
+(asdf:clear-system :mnyxt)
+
+;; Load the system (this will compile if needed)
 (format t "~&[BUILD] Loading mnyxt system...~%")
 (handler-case
     (asdf:load-system :mnyxt)
@@ -28,20 +32,20 @@
 
 ;; Create output directory
 (let ((output-dir #p"D:/LISP/mnyxt/build/"))
-  (ensure-directories-exist output-dir)
+  (ensure-directories-exist output-dir))
 
-  ;; Build executable using SBCL
-  (format t "~&[BUILD] Compiling executable...~%")
-  (finish-output)
+;; Use save-lisp-and-die to create standalone executable
+(format t "~&[BUILD] Compiling executable...~%")
+(finish-output)
 
-  ;; Use save-lisp-and-die to create standalone executable
-  (sb-ext:save-lisp-and-die
-   (namestring (merge-pathnames "mnyxt.exe" output-dir))
-   :toplevel #'mnyxt:main
-   :executable t
-   :save-runtime-options t)
+;; Use save-lisp-and-die to create standalone executable
+(sb-ext:save-lisp-and-die
+ (namestring (merge-pathnames "mnyxt.exe" #p"D:/LISP/mnyxt/build/"))
+ :toplevel #'mnyxt:main
+ :executable t
+ :save-runtime-options t
+ :compression nil)
 
-  (format t "~&[BUILD] Executable created: ~amnyxt.exe~%" output-dir))
-
+(format t "~&[BUILD] Executable created: D:/LISP/mnyxt/build/mnyxt.exe~%")
 (format t "~&[BUILD] Build completed successfully!~%")
 (finish-output)

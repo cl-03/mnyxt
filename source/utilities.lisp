@@ -23,6 +23,33 @@
     "The currently active prompt buffer."))
 
 ;;; ============================================================================
+;;; Current object accessors (for window and prompt-buffer)
+;;; current-buffer is defined in buffer.lisp with special fallback behavior
+;;; ============================================================================
+
+(eval-when (:compile-toplevel :load-toplevel :execute)
+  (export 'current-window)
+  (export '(setf current-window))
+  (export 'current-prompt-buffer)
+  (export '(setf current-prompt-buffer)))
+
+(defun current-window ()
+  "Return the current window."
+  *current-window*)
+
+(defun (setf current-window) (value)
+  "Set the current window."
+  (setq *current-window* value))
+
+(defun current-prompt-buffer ()
+  "Return the current prompt buffer."
+  *current-prompt-buffer*)
+
+(defun (setf current-prompt-buffer) (value)
+  "Set the current prompt buffer."
+  (setq *current-prompt-buffer* value))
+
+;;; ============================================================================
 ;;; Debugging and logging
 ;;; ============================================================================
 

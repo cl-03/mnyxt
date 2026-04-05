@@ -9,78 +9,114 @@
 ;;; Prompt buffer class
 ;;; ============================================================================
 
-(define-class prompt-buffer ()
+(defclass prompt-buffer ()
   ((prompt-text
-    ""
+    :initarg :prompt-text
+    :initform ""
+    :accessor prompt-text
     :type string
     :documentation "The prompt text shown to the user.")
    (input
-    ""
+    :initarg :input
+    :initform ""
+    :accessor input
     :type string
     :documentation "Current user input.")
    (cursor-position
-    0
+    :initarg :cursor-position
+    :initform 0
+    :accessor cursor-position
     :type integer
     :documentation "Current cursor position in input.")
    (default-value
-    nil
+    :initarg :default-value
+    :initform nil
+    :accessor default-value
     :type (or null string)
     :documentation "Default value for the prompt.")
    (initial-value
-    nil
+    :initarg :initial-value
+    :initform nil
+    :accessor initial-value
     :type (or null string)
     :documentation "Initial value shown in the input field.")
    (input-hook
-    (make-instance 'hook-prompt-buffer)
+    :initarg :input-hook
+    :initform (make-instance 'hook-prompt-buffer)
+    :accessor input-hook
     :type hook
     :documentation "Hook run when input changes.")
    (complete-input-hook
-    (make-instance 'hook-prompt-buffer)
+    :initarg :complete-input-hook
+    :initform (make-instance 'hook-prompt-buffer)
+    :accessor complete-input-hook
     :type hook
     :documentation "Hook run when input is completed (Enter pressed).")
    (abort-hook
-    (make-instance 'hook-prompt-buffer)
+    :initarg :abort-hook
+    :initform (make-instance 'hook-prompt-buffer)
+    :accessor abort-hook
     :type hook
     :documentation "Hook run when prompt is aborted (Escape pressed).")
    (history
-    (make-array 100 :fill-pointer 0 :adjustable t)
+    :initarg :history
+    :initform (make-array 100 :fill-pointer 0 :adjustable t)
+    :accessor history
     :type vector
     :documentation "Input history for this prompt.")
    (history-index
-    -1
+    :initarg :history-index
+    :initform -1
+    :accessor history-index
     :type integer
     :documentation "Current position in history.")
    (completions
-    nil
+    :initarg :completions
+    :initform nil
+    :accessor completions
     :type (or null list)
     :documentation "List of completion candidates.")
    (completion-function
-    nil
+    :initarg :completion-function
+    :initform nil
+    :accessor completion-function
     :type (or null function)
     :documentation "Function to generate completions.")
    (case-sensitive-p
-    nil
+    :initarg :case-sensitive-p
+    :initform nil
+    :accessor case-sensitive-p
     :type boolean
     :documentation "Whether completion is case-sensitive.")
    (allow-empty-p
-    t
+    :initarg :allow-empty-p
+    :initform t
+    :accessor allow-empty-p
     :type boolean
     :documentation "Whether empty input is allowed.")
    (password-p
-    nil
+    :initarg :password-p
+    :initform nil
+    :accessor password-p
     :type boolean
     :documentation "Whether this is a password prompt (hide input).")
    (multi-line-p
-    nil
+    :initarg :multi-line-p
+    :initform nil
+    :accessor multi-line-p
     :type boolean
     :documentation "Whether multi-line input is allowed.")
    (validator
-    nil
+    :initarg :validator
+    :initform nil
+    :accessor validator
     :type (or null function)
     :documentation "Function to validate input. Returns T if valid."))
-  (:export-class-name-p t)
-  (:export-accessor-names-p t)
   (:documentation "A buffer for prompting user input."))
+
+;; Export class name
+(eval-when (:compile-toplevel :load-toplevel :execute)
+  (export 'prompt-buffer))
 
 (defmethod print-object ((prompt-buffer prompt-buffer) stream)
   "Print prompt buffer representation."

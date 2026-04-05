@@ -57,6 +57,22 @@
 
    ;; Configuration
    #:define-configuration
+   #:define-theme
+   #:config
+   #:set-config
+   #:reset-config
+   #:list-config
+   #:describe-config
+   #:locate-config-file
+   #:ensure-config-file
+   #:edit-config
+   #:load-preset
+   #:list-presets
+   #:+default-theme+
+   #:+dark-theme+
+   #:+minimal-theme+
+   #:*current-theme*
+   #:set-current-theme
 
    ;; Mode system
    #:define-mode
@@ -66,6 +82,24 @@
    #:enabled-modes
    #:mode-enabled-p
    #:base-mode
+   ;; Additional modes
+   #:normal-mode
+   #:insert-mode
+   #:caret-mode
+   #:pass-mode
+   #:help-mode
+   #:prompt-mode
+   #:read-only-mode
+   #:dark-mode
+   #:no-images-mode
+   #:no-javascript-mode
+   #:focus-mode
+   #:zen-mode
+   ;; Mode utilities
+   #:mode-active-p
+   #:toggle-mode
+   #:list-active-modes
+   #:describe-mode
 
    ;; Command system
    #:define-command
@@ -75,6 +109,53 @@
    #:list-commands
    #:commandp
    #:list-commands-by-prefix
+   ;; Page commands
+   #:zoom-in
+   #:zoom-out
+   #:zoom-reset
+   #:load-url
+   #:stop-loading
+   #:evaluate-javascript
+   #:view-page-info
+   #:copy-current-url
+   #:new-window
+   #:new-buffer
+   #:close-buffer
+   ;; Search commands
+   #:search-web
+   #:search-google
+   #:search-bing
+   #:search
+   ;; History commands
+   #:show-history
+   #:clear-history
+   ;; Bookmark commands
+   #:add-bookmark
+   #:list-bookmarks
+   #:open-bookmark
+   ;; Buffer management
+   #:list-buffers
+   #:kill-buffer
+   #:kill-all-buffers-except-current
+   #:duplicate-buffer
+   ;; Developer tools
+   #:inspect-element
+   #:view-source
+   #:evaluate-javascript-in-buffer
+   #:toggle-debug-mode
+   ;; Settings
+   #:set-zoom-level
+   #:toggle-images
+   #:toggle-javascript
+   ;; Help
+   #:show-help
+   #:show-version
+   #:show-bindings
+   ;; Quick actions
+   #:home
+   #:bookmark-home
+   #:paste-and-go
+   #:copy-url
 
    ;; Hook system
    #:define-hook-type
@@ -216,6 +297,100 @@
    #:ffi-buffer-search-next
    #:ffi-buffer-search-prev
    #:ffi-buffer-search-clear
+   #:ffi-clear-cookies
+
+   ;; Renderer backend
+   #:initialize-renderer
+   #:start-gtk-event-loop
+   #:shutdown-renderer
+   #:navigate-back
+   #:navigate-forward
+   #:get-page-title
+   #:get-page-url
+   #:get-loading-p
+
+   ;; Windows GUI
+   #:show-console-gui
+   #:show-windows-message
+   #:show-startup-message
+   #:create-gui-window
+   #:show-gui-window
+   #:process-window-events
+   #:start-gui-event-loop
+   #:ffi-window-show-gui
+   #:shutdown-gui
+
+   ;; WebView2 Renderer
+   #:check-webview2-availability
+   #:initialize-webview2
+   #:create-webview2-buffer
+   #:webview2-buffer-load
+   #:webview2-buffer-reload
+   #:webview2-buffer-stop
+   #:webview2-buffer-evaluate-js
+   #:webview2-buffer-zoom
+   #:webview2-buffer-zoom-in
+   #:webview2-buffer-zoom-out
+   #:webview2-buffer-zoom-reset
+   #:webview2-navigate-back
+   #:webview2-navigate-forward
+   #:webview2-setup-event-handlers
+   #:webview2-buffer-set-html
+   #:webview2-configure-settings
+   #:webview2-get-cookies
+   #:webview2-set-cookie
+   #:webview2-clear-cookies
+   #:webview2-setup-download-handler
+   #:webview2-status
+
+   ;; Enhanced Windows GUI
+   #:show-enhanced-console-gui
+   #:show-minimal-console-gui
+   #:show-windows-message-enhanced
+   #:show-startup-message-enhanced
+   #:create-gui-window-enhanced
+   #:show-gui-window-enhanced
+   #:process-window-events-enhanced
+   #:start-gui-event-loop-enhanced
+   #:ffi-window-show-gui-enhanced
+   #:shutdown-gui-enhanced
+   #:initialize-win32-renderer
+
+   ;; Clipboard
+   #:clipboard-get-text
+   #:clipboard-set-text
+   #:clipboard-get-text-wsh
+   #:clipboard-set-text-wsh
+   #:clipboard-set-text-vbs
+   #:copy-to-clipboard
+   #:paste-from-clipboard
+   #:copy-url-to-clipboard
+   #:copy-title-to-clipboard
+   #:copy-link-at-point
+   #:paste-and-go
+   #:paste-and-search
+   #:clipboard-add-to-history
+   #:clipboard-show-history
+   #:clipboard-clear-history
+   #:clipboard-status
+   #:initialize-clipboard
+
+   ;; Download
+   #:make-download
+   #:start-download
+   #:cancel-download
+   #:pause-download
+   #:resume-download
+   #:delete-download
+   #:find-download
+   #:list-downloads
+   #:list-active-downloads
+   #:clear-completed-downloads
+   #:set-default-download-path
+   #:show-download-notification
+   #:download-progress-string
+   #:download-status
+   #:initialize-download-manager
 
    ;; Status buffer
    #:status-buffer-show
